@@ -39,6 +39,7 @@
         "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e You received a boss bounty of PH_AMOUNT coins."
       },
       "informant": {
+        "event": {"purchase": "Headhunter intelligence purchase completed."},
         "accept": "Buy intelligence",
         "close": "Close",
         "create": {"failed": "The Headhunter Informant could not be created.", "success": "Headhunter Informant PH_NAME created."},
@@ -119,6 +120,7 @@
         }
       },
       "setting": {
+
         "shortcut": "Show Bosses shortcut in /ozt and inventory",
         "announce": {
           "defeat": "Announce defeated bosses",
@@ -240,8 +242,24 @@
       "title": "Plugin Settings for PH_PLUGIN_NAME"
     },
     "setting": {
-      "discord.threadtopic": {"label": "Boss events thread", "desc": "Blank uses the plugin display name. The same channel and thread name reuse one thread."},
-      "discord.informanteventthreadtopic": {"label": "Informant events thread", "desc": "Blank uses the plugin display name. The same channel and thread name reuse one thread."},
+      "eventlogs": {
+        "label": "Event logs",
+        "desc": "Choose which events this plugin reports.",
+        "tc.bosses.announce.spawn": {
+          "label": "Boss spawned"
+        },
+        "tc.bosses.announce.level": {
+          "label": "Boss level increased"
+        },
+        "tc.bosses.announce.defeat": {
+          "label": "Boss defeated"
+        },
+        "informant.purchase": {
+          "label": "Informant purchase"
+        }
+      },
+
+
       "boss": {
         "allowspawninareas": {
           "desc": "Allows boss groups to spawn inside Rising World areas.",
@@ -282,15 +300,7 @@
           "label": "Spawn chance (%)"
         }
       },
-      "discord": {
-        "threadtopic": {"desc": "Blank uses the plugin display name; matching topics share a thread in the same channel.", "label": "Boss event thread"},
-        "informanteventthreadtopic": {"desc": "Blank uses the plugin display name.", "label": "Informant event thread"},
-        "channelid": {
-          "desc": "Channel for optional boss event notifications.",
-          "label": "Discord channel ID",
-          "informantevent": {"desc": "Optional channel for successful Informant purchases; 0 disables it.", "label": "Informant event Discord channel ID"}
-        }
-      },
+
       "enablewelcomemessage": {
         "desc": "If true, this plugin sends a welcome message when a player joins.",
         "label": "Welcome message"
@@ -304,7 +314,7 @@
         "label": "Examples"
       },
       "integrations": {
-        "desc": "Optional Wallet and Discord delivery.",
+        "desc": "Optional Wallet integration.",
         "label": "Integrations"
       },
       "informant": {

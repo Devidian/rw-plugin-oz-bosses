@@ -37,11 +37,8 @@ public final class BossRewardHandler {
         group.sector.threat = Math.max(0, group.sector.threat - settings.get().threshold);
         announcements.announcePlayers("tc.bosses.announce.defeat", "PH_PLAYER", group.killerName,
                 "PH_BOSS", group.name);
-        String discordName = de.omegazirkel.risingworld.tools.ExternalDataConsent.isGranted(group.killerDbId,
-                de.omegazirkel.risingworld.tools.ExternalDataConsent.Purpose.DISCORD)
-                ? group.killerName : "Spieler #" + group.killerDbId;
-        announcements.announceDiscord("tc.bosses.announce.defeat", "PH_PLAYER", discordName,
-                "PH_BOSS", group.name);
+        announcements.announcePlayerEvent(group.killerDbId > 0 ? group.killerDbId : null, group.killerName,
+                "tc.bosses.announce.defeat", "PH_PLAYER", group.killerDbId > 0 ? group.killerName : "-", "PH_BOSS", group.name);
         loot.createLootSack(event.getDeathPosition(), group.name, group.lootKey, group.level,
                 Math.max(1, group.damage.size()));
         long total = group.damage.values().stream().mapToLong(Long::longValue).sum();

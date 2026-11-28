@@ -18,4 +18,4 @@ Configurable boss groups, sector threat, combat, loot and persistence. The [plug
 
 - `rw-plugin-oz-tools/shared-api` — build and runtime shared infrastructure. [Evidence](../pom.xml)
 - `rw-plugin-oz-wallet/ledger` — optional Wallet integration. [Evidence](../src/de/omegazirkel/risingworld/bosses/WalletBridge.java)
-- `rw-plugin-oz-discord-connect/discord` — optional Discord integration. [Evidence](../src/de/omegazirkel/risingworld/bosses/DiscordBridge.java)
+- `rw-plugin-oz-tools/shared-api` — optional encounter and informant events through EventBridge. [Call site](../src/de/omegazirkel/risingworld/bosses/BossAnnouncementHandler.java)

@@ -39,6 +39,7 @@
         "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e Du hast PH_AMOUNT Münzen Boss-Kopfgeld erhalten."
       },
       "informant": {
+        "event": {"purchase": "Kopfgeldjäger-Informationen wurden gekauft."},
         "accept": "Information kaufen",
         "close": "Schließen",
         "create": {"failed": "Der Kopfgeldjäger-Informant konnte nicht erstellt werden.", "success": "Kopfgeldjäger-Informant PH_NAME erstellt."},
@@ -119,6 +120,7 @@
         }
       },
       "setting": {
+
         "shortcut": "Bosses-Shortcut in /ozt und Inventar anzeigen",
         "announce": {
           "defeat": "Boss-Besiegungen ankündigen",
@@ -240,8 +242,24 @@
       "title": "Plugin Einstellungen für PH_PLUGIN_NAME"
     },
     "setting": {
-      "discord.threadtopic": {"label": "Bossereignisse-Thread", "desc": "Leer verwendet den Plugin-Namen. Gleicher Kanal und Thread-Titel nutzen denselben Thread."},
-      "discord.informanteventthreadtopic": {"label": "Informantenereignisse-Thread", "desc": "Leer verwendet den Plugin-Namen. Gleicher Kanal und Thread-Titel nutzen denselben Thread."},
+      "eventlogs": {
+        "label": "Ereignisprotokolle",
+        "desc": "Wähle die Ereignisse, die dieses Plugin meldet.",
+        "tc.bosses.announce.spawn": {
+          "label": "Boss erschienen"
+        },
+        "tc.bosses.announce.level": {
+          "label": "Bosslevel erhöht"
+        },
+        "tc.bosses.announce.defeat": {
+          "label": "Boss besiegt"
+        },
+        "informant.purchase": {
+          "label": "Informantenkauf"
+        }
+      },
+
+
       "boss": {
         "allowspawninareas": {
           "desc": "Erlaubt Bossgruppen, innerhalb von Rising-World-Areas zu spawnen.",
@@ -282,15 +300,7 @@
           "label": "Spawnchance (%)"
         }
       },
-      "discord": {
-        "threadtopic": {"desc": "Leer verwendet den Plugin-Anzeigenamen; gleiche Themen teilen sich im selben Kanal einen Thread.", "label": "Bossereignis-Thread"},
-        "informanteventthreadtopic": {"desc": "Leer verwendet den Plugin-Anzeigenamen.", "label": "Informantenereignis-Thread"},
-        "channelid": {
-          "desc": "Kanal für optionale Boss-Event-Benachrichtigungen.",
-          "label": "Discord-Kanal-ID",
-          "informantevent": {"desc": "Optionaler Kanal für erfolgreiche Informantenkäufe; 0 deaktiviert ihn.", "label": "Discord-Kanal-ID für Informantenereignisse"}
-        }
-      },
+
       "enablewelcomemessage": {
         "desc": "Wenn aktiv, sendet dieses Plugin eine Willkommensnachricht, wenn ein Spieler beitritt.",
         "label": "Willkommensnachricht"
@@ -304,7 +314,7 @@
         "label": "Beispiele"
       },
       "integrations": {
-        "desc": "Optionale Wallet- und Discord-Anbindung.",
+        "desc": "Optionale Wallet-Anbindung.",
         "label": "Integrationen"
       },
       "informant": {

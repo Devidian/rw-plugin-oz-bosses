@@ -52,10 +52,21 @@ public final class BossAnnouncementHandler {
     }
 
     public void announceDiscord(String key, String... replacements) {
-        if (discord == null || settings.get().discordChannel <= 0)
-            return;
-        String message = BossUtils.replace(i18n.get(key, "de"), replacements);
-        discord.sendTextMessage(message.replaceAll("<[^>]+>", "").replaceFirst("^\\[[^]]+\\]\\s*", ""),
-                settings.get().discordChannel, settings.get().discordThreadTopic);
+        report(null, null, key, replacements);
+    }
+
+    public void announcePlayerEvent(Integer playerId, String playerName, String key, String... replacements) {
+        report(playerId, playerName, key, replacements);
+    }
+
+    private void report(Integer playerId, String playerName, String key, String... replacements) {
+        java.util.Map<String, String> arguments = new java.util.HashMap<>();
+        for (int i = 0; i + 1 < replacements.length; i += 2) {
+            arguments.put(replacements[i], replacements[i + 1]);
+        }
+        settings.get().eventLogs.publish(key, () ->
+                new de.omegazirkel.risingworld.tools.bridge.AuditEvent(playerId, playerName,
+                        de.omegazirkel.risingworld.tools.bridge.EventMessage.localized(i18n, key, arguments),
+                        java.time.Instant.now(), key, "oz-bosses", "encounters"));
     }
 }

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.nio.file.Files;
 import java.io.IOException;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 
 import de.omegazirkel.risingworld.tools.I18n;
@@ -41,7 +42,7 @@ public final class BossSettingsManager {
 
     public List<AdminSettingsEntry> adminEntries() {
         Path file = settingsFile();
-        return List.of(
+        List<AdminSettingsEntry> entries = new ArrayList<>(List.of(
                 group("threat"), setting(file, "threat.threshold", AdminSettingsType.INTEGER),
                 setting(file, "threat.checkIntervalMinutes", AdminSettingsType.INTEGER),
                 setting(file, "threat.npcKill", AdminSettingsType.INTEGER),
@@ -62,11 +63,9 @@ public final class BossSettingsManager {
                 setting(file, "boss.levelUpOnOverflow", AdminSettingsType.BOOLEAN),
                 group("informant"), setting(file, "informant.basePrice", AdminSettingsType.INTEGER),
                 group("integrations"), setting(file, "wallet.enabled", AdminSettingsType.BOOLEAN),
-                setting(file, "wallet.bountyPercent", AdminSettingsType.DECIMAL),
-                setting(file, "discord.channelId", AdminSettingsType.STRING),
-                setting(file, "discord.channelId.informantEvent", AdminSettingsType.STRING),
-                setting(file, "discord.threadTopic", AdminSettingsType.STRING),
-                setting(file, "discord.informantEventThreadTopic", AdminSettingsType.STRING));
+                setting(file, "wallet.bountyPercent", AdminSettingsType.DECIMAL)));
+        entries.addAll(current.eventLogs.entries(file));
+        return entries;
     }
 
     private AdminSettingsEntry group(String key) {

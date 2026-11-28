@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+## [0.7.0] - 2026-11-28 | OZ Events integration
+
+- Boss encounter and informant purchase events are available through OZ Events with per-event controls. Previous Discord event channel settings are ignored.
+- Requires OZ Tools 0.31.0 or later. OZ Events is optional.
+
 ## [0.6.3] - 2026-11-27 | Encounter recovery and bounties
 
 - Boss groups, members and damage records are saved as a complete snapshot. If an encounter cannot be loaded completely, the plugin preserves the last stored snapshot until a successful load. Reload after resolving a storage error to retry recovery.

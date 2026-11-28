@@ -1,4 +1,10 @@
 {
+  "eventLogs": {
+    "tc.bosses.announce.spawn.enabled": true,
+    "tc.bosses.announce.level.enabled": true,
+    "tc.bosses.announce.defeat.enabled": true,
+    "informant.purchase.enabled": true
+  },
   "boss": {
     "allowSpawnInAreas": "false",
     "baseHealth": "1000",
@@ -12,11 +18,6 @@
     "minSpawnDistance": "80",
     "spawnChance": "10",
     "types": "bandit,barbarian,dummy,ghoul,skeleton,wolf,wildboar,firewolf,lion"
-  },
-  "discord": {
-    "channelId": "0",
-    "threadTopic": "",
-    "informantEventThreadTopic": ""
   },
   "enableWelcomeMessage": "false",
   "informant": {

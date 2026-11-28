@@ -206,8 +206,11 @@ public final class BossInformantService {
         MailBridge.BridgeResult delivery = mail.sendTextMail(new MailBridge.PluginMailRequest(PLUGIN_NAME, player.getDbID(), player.getName(), mailSubject(text(player, "tc.bosses.informant.mail.subject", "PH_BOSS", current.group.name), mail.maxSubjectLength()), mailBody(player, current), correlation));
         if (delivery.success()) {
             player.showSuccessMessageBox(text(player, "tc.bosses.informant.offer.title"), text(player, "tc.bosses.informant.delivered"));
-            new DiscordBridge(plugin).sendTextMessage("Headhunter intelligence purchase completed.",
-                    settings.get().informantEventDiscordChannel, settings.get().informantEventThreadTopic);
+            settings.get().eventLogs.publish("informant.purchase", () ->
+                    de.omegazirkel.risingworld.tools.bridge.AuditEvent.create(player,
+                            de.omegazirkel.risingworld.tools.bridge.EventMessage.localized(i18n,
+                                    "tc.bosses.informant.event.purchase", java.util.Map.of()),
+                            "informant.purchase", "oz-bosses", "informant"));
             return;
         }
         boolean refunded = wallet.reverseAccountTransferIdempotent(correlation, correlation + "-refund", "Headhunter intelligence refund", PLUGIN_NAME).success();

@@ -3,7 +3,7 @@
 
 ## Responsibility
 
-Encounter spawning, combat and reward handling. BossRuntime wires handlers. The plugin owns boss-group rules and uses optional bridges for Wallet and Discord.
+Encounter spawning, combat and reward handling. BossRuntime wires handlers. The plugin owns boss-group rules and uses optional Wallet and structured event integrations.
 
 ## Source and tests
 
