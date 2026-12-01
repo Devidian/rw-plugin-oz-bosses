@@ -1,1 +1,0 @@
-- Build against the provided Rising World Plugin API 0.9.4 shipped with the game.

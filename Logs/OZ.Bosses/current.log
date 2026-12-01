@@ -1,0 +1,6 @@
+[2026-12-01 10:08:16] DEBUG OZ.Bosses - 🪲 Logger initialized: OZ.Bosses using config: jar:file:/home/maik/.tmp/rising-world-094.0tW9iD/m2/com/github/devidian/rw-plugin-oz-tools/0.31.0/rw-plugin-oz-tools-0.31.0.jar!/oz-log4j2.xml
+[2026-12-01 10:08:16] ERROR OZ.Bosses - Cannot save active boss groups: [SQLITE_CONSTRAINT_TRIGGER]  A RAISE function within a trigger fired, causing the SQL statement to abort (injected write failure)
+[2026-12-01 10:08:16] ERROR OZ.Bosses - Cannot save active boss groups: [SQLITE_CONSTRAINT_TRIGGER]  A RAISE function within a trigger fired, causing the SQL statement to abort (injected write failure)
+[2026-12-01 10:08:16] ERROR OZ.Bosses - Cannot save active boss groups: [SQLITE_CONSTRAINT_TRIGGER]  A RAISE function within a trigger fired, causing the SQL statement to abort (injected write failure)
+[2026-12-01 10:08:16] ERROR OZ.Bosses - Cannot save boss groups after an incomplete snapshot load
+[2026-12-01 10:08:17] ERROR OZ.Bosses - Cannot save boss groups after an incomplete snapshot load
