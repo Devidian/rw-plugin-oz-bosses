@@ -1,6 +1,6 @@
 # OZ Bosses
 
-**Build baseline:** JDK 25 (`--release 25`) and the bundled Rising World PluginAPI 0.9.3.2 JAR.
+**Build baseline:** JDK 25 (`--release 25`) and the bundled Rising World PluginAPI 0.9.4 JAR.
 
 Players can hide the Bosses shortcut in the plugin settings. It remains visible by default.
 
