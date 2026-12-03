@@ -168,6 +168,14 @@
           "type": "Bossgruppe",
           "unavailable": "Für diesen Sektor ist noch keine Spawnposition bekannt."
         },
+        "sector": {
+          "level-up": "Zufällige Bossgruppe aufleveln",
+          "reset": "Bedrohung auf 0 setzen",
+          "push": "Bedrohung um einen Schwellenwert erhöhen",
+          "clear": "Alle aktiven Gruppen entfernen",
+          "no-group": "Keine aktive Bossgruppe in diesem Sektor.",
+          "unavailable": "Dieser Sektor ist nicht verfügbar."
+        },
         "subtitle": "Event-Rangliste und Sektoraktivität",
         "tab": {
           "npcs": "Bossgruppen",

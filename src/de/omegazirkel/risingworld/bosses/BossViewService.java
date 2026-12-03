@@ -1,5 +1,6 @@
 package de.omegazirkel.risingworld.bosses;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -10,6 +11,7 @@ import net.risingworld.api.objects.Player;
 /** Read models and administrator actions consumed by the boss overlay. */
 public final class BossViewService {
     private final BossState state;
+    private final BossStateRepository repository;
     private final BossGroupAdminHandler admin;
     private final BossSpawnHandler spawn;
     private final BossGroupCatalog groups;
@@ -17,9 +19,10 @@ public final class BossViewService {
     private final I18n i18n;
     private final BossInformantService informants;
 
-    public BossViewService(BossState state, BossGroupAdminHandler admin, BossSpawnHandler spawn,
+    public BossViewService(BossState state, BossStateRepository repository, BossGroupAdminHandler admin, BossSpawnHandler spawn,
             BossGroupCatalog groups, Supplier<PluginSettings> settings, I18n i18n, BossInformantService informants) {
         this.state = state;
+        this.repository = repository;
         this.admin = admin;
         this.spawn = spawn;
         this.groups = groups;
@@ -40,8 +43,8 @@ public final class BossViewService {
         return state.threatLevels(settings.get());
     }
 
-    public boolean spawnInSector(String key, String requestedType) {
-        BossSector sector = state.sectors().get(key);
+    public boolean spawnInSector(Player player, String key, String requestedType) {
+        BossSector sector = adminSector(player, key);
         if (sector == null || sector.position == null)
             return false;
         spawn.spawn(sector, sector.position, requestedType);
@@ -57,8 +60,46 @@ public final class BossViewService {
         spawn.spawn(state.sector(player), player.getPosition(), requestedType);
     }
 
-    public int clearActiveGroups(String sectorKey) {
-        return admin.clearSector(sectorKey);
+    public boolean levelUpInSector(Player player, String key) {
+        BossSector sector = adminSector(player, key);
+        if (sector == null || !spawn.levelUpRandomGroup(sector))
+            return false;
+        persistSector(sector);
+        return true;
+    }
+
+    public boolean resetThreat(Player player, String key) {
+        BossSector sector = adminSector(player, key);
+        if (sector == null)
+            return false;
+        sector.threat = 0;
+        persistSector(sector);
+        return true;
+    }
+
+    public boolean pushThreat(Player player, String key) {
+        BossSector sector = adminSector(player, key);
+        if (sector == null)
+            return false;
+        BossThreatService.addThreat(sector, settings.get().threshold);
+        persistSector(sector);
+        return true;
+    }
+
+    public int clearActiveGroups(Player player, String key) {
+        return adminSector(player, key) == null ? 0 : admin.clearSector(key);
+    }
+
+    private BossSector adminSector(Player player, String key) {
+        return player != null && player.isAdmin() ? state.sectors().get(key) : null;
+    }
+
+    private void persistSector(BossSector sector) {
+        try {
+            repository.saveSector(sector);
+        } catch (SQLException ex) {
+            BossUtils.logger().error("Cannot save threat for sector " + sector.key + ": " + ex.getMessage());
+        }
     }
 
     public List<NamedNpcRow> bossGroupNpcs() {

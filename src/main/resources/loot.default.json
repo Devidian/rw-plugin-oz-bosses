@@ -6,6 +6,22 @@
       { "item": "coal", "weight": 18, "minStack": 2, "maxStack": 8 },
       { "item": "ironore", "weight": 10, "minStack": 1, "maxStack": 4 }
     ],
+    "bandit_follower": [
+      { "item": "bread", "weight": 20, "minStack": 1, "maxStack": 2 },
+      { "item": "ironore", "weight": 5, "minStack": 1, "maxStack": 3, "minSpawnLevel": 3 }
+    ],
+    "dummy_follower": [
+      { "item": "fibers", "weight": 20, "minStack": 1, "maxStack": 4 },
+      { "item": "coal", "weight": 5, "minStack": 1, "maxStack": 3, "minSpawnLevel": 2 }
+    ],
+    "undead_follower": [
+      { "item": "fibers", "weight": 20, "minStack": 1, "maxStack": 4 },
+      { "item": "ironore", "weight": 5, "minStack": 1, "maxStack": 3, "minSpawnLevel": 3 }
+    ],
+    "animal_follower": [
+      { "item": "steak", "weight": 20, "minStack": 1, "maxStack": 2 },
+      { "item": "leather", "weight": 5, "minStack": 1, "maxStack": 2, "minSpawnLevel": 3 }
+    ],
     "skeleton": [
       { "item": "coal", "weight": 30, "minStack": 2, "maxStack": 8 },
       { "item": "fibers", "weight": 20, "minStack": 3, "maxStack": 12 },

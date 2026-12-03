@@ -69,38 +69,43 @@ public final class BossCombatHandler {
     }
 
     public void npcDeath(NpcDeathEvent event) {
+        if (event.isCancelled())
+            return;
         Npc npc = event.getNpc();
         BossGroup group = state.removeGroup(npc);
         if (group == null) {
-            if (event.getKiller() instanceof Player player)
+            if (!state.alreadyRemoved(npc) && event.getKiller() instanceof Player player)
                 threat.add(player, settings.get().npcKill, "tc.bosses.action.npc.killed");
             return;
         }
-        if (event.getKiller() instanceof Player player)
-            debug.debug(player, "tc.bosses.debug.group.npc.death");
-        else
+        boolean boss = npc.getGlobalID() == group.boss;
+        Player killer = event.getKiller() instanceof Player player ? player : null;
+        if (killer == null) {
             group.invalid = true;
-        group.members.remove(npc.getGlobalID());
-        if (event.getKiller() instanceof Player player) {
-            if (npc.getGlobalID() == group.boss)
-                state.score(player).bossKills++;
-            else
-                state.score(player).followerKills++;
+        } else {
+            debug.debug(killer, "tc.bosses.debug.group.npc.death");
+            if (boss) {
+                state.score(killer).bossKills++;
+                group.bossDefeated = true;
+                group.killerName = killer.getName();
+                group.killerDbId = killer.getDbID();
+            } else {
+                state.score(killer).followerKills++;
+            }
         }
-        spawn.enhanceWeaponDrop(event.getStorageID());
-        if (npc.getGlobalID() == group.boss && event.getKiller() instanceof Player player) {
-            group.bossDefeated = true;
-            group.killerName = player.getName();
-            group.killerDbId = player.getDbID();
-        }
+        long storageId = event.getStorageID();
+        var position = event.getDeathPosition();
+        Runnable deliver = rewards.rollDeathLoot(group, npc.getGlobalID(), killer != null, storageId,
+                storageId > 0 && group.loot.rules != null ? event.getCorpse() : null, position);
+        spawn.enhanceWeaponDrop(storageId, deliver);
         if (group.members.isEmpty()) {
             if (group.bossDefeated && !group.invalid)
-                rewards.finish(group, event);
+                rewards.finish(group, position);
             else
-                rewards.abandon(group);
+                rewards.abandon(group, position);
         } else {
             int followersRemaining = remainingFollowers(group);
-            if (!group.invalid && npc.getGlobalID() != group.boss && followersRemaining > 0) {
+            if (!group.invalid && !boss && followersRemaining > 0) {
                 announcements.announcePlayers("tc.bosses.announce.followers.remaining", "PH_AMOUNT",
                         Integer.toString(followersRemaining), "PH_BOSS", group.name);
             }

@@ -59,6 +59,7 @@ public final class BossRuntime {
         BossAnnouncementHandler announcements = new BossAnnouncementHandler(i18n, settings::current, discord, playerSettings);
         lootHandler = new BossLootHandler(plugin, debug, i18n);
         lootHandler.load();
+        groupPersistence.loadSacks().forEach(lootHandler::registerOverflowSack);
 
         BossGroupRehydrationHandler rehydration = new BossGroupRehydrationHandler(state.activeGroups(),
                 state.npcGroups(), state.sectors(), groupPersistence, groups, names);
@@ -70,7 +71,7 @@ public final class BossRuntime {
         BossRewardHandler rewards = new BossRewardHandler(state.activeGroups(), new WalletBridge(plugin),
                 lootHandler, settings::current, announcements, groupPersistence, i18n);
         informants = new BossInformantService(plugin, state, settings::current, informantRepository, i18n);
-        BossViewService view = new BossViewService(state, groupAdmin, spawn, groups, settings::current, i18n, informants);
+        BossViewService view = new BossViewService(state, stateRepository, groupAdmin, spawn, groups, settings::current, i18n, informants);
         BossOverlayController overlays = new BossOverlayController(view);
         BossPluginGUI gui = new BossPluginGUI(plugin, overlays, informants);
 
@@ -79,7 +80,12 @@ public final class BossRuntime {
                 groupPersistence, playerSettings, i18n, announcements);
         interactions = new BossInteractionHandler(view, overlays, lootHandler);
 
-        plugin.executeDelayed(2f, rehydration::rehydrate);
+        plugin.executeDelayed(2f, () -> {
+            rehydration.rehydrate();
+            for (BossGroup group : java.util.List.copyOf(state.activeGroups().values()))
+                if (group.finished)
+                    rewards.flushOverflow(group);
+        });
         plugin.executeDelayed(2f, informants::rehydrate);
         spawn.schedule();
         registerTools(gui, playerSettings, debug, i18n);

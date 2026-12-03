@@ -8,8 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.ToLongFunction;
+import java.util.random.RandomGenerator;
 
-import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import de.omegazirkel.risingworld.tools.I18n;
@@ -19,6 +20,8 @@ import net.risingworld.api.definitions.Definitions;
 import net.risingworld.api.events.player.PlayerObjectInteractionEvent;
 import net.risingworld.api.objects.Player;
 import net.risingworld.api.objects.Storage;
+import net.risingworld.api.objects.Corpse;
+import net.risingworld.api.objects.world.ObjectElement;
 import net.risingworld.api.utils.Quaternion;
 import net.risingworld.api.utils.Vector3f;
 
@@ -55,17 +58,121 @@ public final class BossLootHandler {
 
     private void validateCatalog() {
         int valid = 0;
-        for (Map.Entry<String, List<LootEntry>> group : catalog.groups.entrySet()) {
-            for (LootEntry entry : group.getValue() == null ? List.<LootEntry>of() : group.getValue()) {
-                if (entry == null || entry.item == null || entry.item.isBlank() || entry.weight <= 0
-                        || Definitions.getItemDefinition(entry.item) == null) {
-                    BossUtils.logger().warn("Ignoring invalid loot entry in " + group.getKey());
-                    continue;
+        for (var table : catalog.groups.entrySet()) {
+            List<LootEntry> entries = table.getValue();
+            if (entries == null)
+                continue;
+            entries.removeIf(entry -> {
+                if (entry != null && entry.item != null && !entry.item.isBlank() && entry.weight > 0) {
+                    var definition = Definitions.getItemDefinition(entry.item);
+                    if (definition != null) {
+                        entry.itemId = definition.id;
+                        entry.stackLimit = Math.max(1, definition.stacksize);
+                        return false;
+                    }
                 }
-                valid++;
-            }
+                BossUtils.logger().warn("Ignoring invalid loot entry in " + table.getKey());
+                return true;
+            });
+            valid += entries.size();
         }
         BossUtils.logger().info("Loaded " + valid + " valid boss loot entries.");
+    }
+
+    List<LootDrop> rollDeath(BossGroup group, long npcId) {
+        return reportRolls(catalog.rollDeath(group, npcId, random));
+    }
+
+    static int bossRollCount(int level, int participants) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) Math.max(1, level) * Math.max(1, participants));
+    }
+
+    Storage corpseStorage(long storageId, Corpse corpse) {
+        if (storageId <= 0 || corpse == null || !corpse.isValid())
+            return null;
+        return World.getStorage(storageId);
+    }
+
+    List<LootDrop> deliver(Storage storage, List<LootDrop> drops) {
+        return undelivered(drops, drop -> {
+            // addItem may merge into an existing stack and return that whole stack.
+            long before = itemCount(storage, drop.itemId());
+            storage.addItem(drop.itemId(), 0, drop.stack());
+            return itemCount(storage, drop.itemId()) - before;
+        });
+    }
+
+    private long itemCount(Storage storage, short id) {
+        long count = 0;
+        for (var item : storage.getItems())
+            if (item != null && item.getTypeID() == id && item.getVariant() == 0)
+                count += item.getStack();
+        return count;
+    }
+
+    static List<LootDrop> undelivered(List<LootDrop> drops, ToLongFunction<LootDrop> insert) {
+        List<LootDrop> remaining = new ArrayList<>();
+        for (int i = 0; i < drops.size(); i++) {
+            LootDrop drop = drops.get(i);
+            try {
+                int accepted = (int) Math.clamp(insert.applyAsLong(drop), 0L, (long) drop.stack());
+                if (accepted < drop.stack())
+                    remaining.add(new LootDrop(drop.itemId(), drop.stack() - accepted, drop.name()));
+            } catch (RuntimeException ex) {
+                BossUtils.logger().error("Could not verify boss loot transfer for " + drop.name() + ": " + ex.getMessage());
+                // Its outcome is unknown. Preserve only rolls for which no insert was attempted.
+                remaining.addAll(drops.subList(i + 1, drops.size()));
+                break;
+            }
+        }
+        return remaining;
+    }
+
+    OverflowSack prepareOverflowSack(Vector3f position, String bossName, List<LootDrop> drops) {
+        var definition = lootObjectDefinition();
+        if (drops.isEmpty() || position == null || definition == null)
+            return null;
+        var sack = World.createObject(definition.id, 0, definition.defaultcolor, position, new Quaternion(),
+                new Vector3f(0.7f, 0.7f, 0.7f));
+        if (sack == null)
+            return null;
+        Storage storage = null;
+        boolean ready = false;
+        try {
+            storage = World.createStorage(Math.max(7, drops.size()), false);
+            if (storage == null)
+                return null;
+            storage.setName(BossUtils.replace(i18n.get("tc.bosses.loot.sack.name", "de"), "PH_BOSS", bossName));
+            // The new storage starts empty. A private slot per roll avoids altering any existing stack.
+            for (int slot = 0; slot < drops.size(); slot++) {
+                LootDrop drop = drops.get(slot);
+                var inserted = storage.addItemToSlot(drop.itemId(), 0, drop.stack(), slot);
+                if (inserted == null || inserted.getStack() != drop.stack())
+                    return null;
+            }
+            ready = true;
+            return new OverflowSack(sack, storage);
+        } catch (RuntimeException ex) {
+            BossUtils.logger().error("Cannot prepare boss overflow sack: " + ex.getMessage());
+            return null;
+        } finally {
+            if (!ready) {
+                if (storage != null)
+                    storage.clear();
+                sack.destroy(true);
+            }
+        }
+    }
+
+    void registerOverflowSack(long objectId, long storageId) {
+        lootSacks.put(objectId, storageId);
+    }
+
+    record OverflowSack(ObjectElement object, Storage storage) {
+        void discard() {
+            storage.clear();
+            object.destroy(true);
+        }
     }
 
     public void createLootSack(Vector3f position, String bossName, String groupType, int level,
@@ -79,12 +186,12 @@ public final class BossLootHandler {
                 new Vector3f(0.7f, 0.7f, 0.7f));
         if (sack == null)
             return;
-        Storage storage = World.createStorage(Math.max(7, Math.max(1, level) * participatingPlayers + 3), false);
+        Storage storage = World.createStorage(Math.max(7, (int) Math.min(Integer.MAX_VALUE, (long) bossRollCount(level, participatingPlayers) + 3)), false);
         sack.setInfo(storage.getID());
         debug.debugAdmins("tc.bosses.debug.loot.sack.created", "PH_BOSS", bossName);
-        int guaranteedDrops = Math.max(1, level) * participatingPlayers;
+        int guaranteedDrops = bossRollCount(level, participatingPlayers);
         lootSacks.put(sack.getGlobalID(), storage.getID());
-        pendingLootSacks.put(sack.getGlobalID(), new PendingLootSack(bossName, roll(groupType, guaranteedDrops)));
+        pendingLootSacks.put(sack.getGlobalID(), new PendingLootSack(bossName, reportRolls(catalog.roll(groupType, level, guaranteedDrops, true, true, random))));
     }
 
     public void openLootSack(PlayerObjectInteractionEvent event) {
@@ -102,28 +209,11 @@ public final class BossLootHandler {
         event.getPlayer().showStorage(storageId);
     }
 
-    private List<LootDrop> roll(String groupType, int guaranteedDrops) {
-        List<LootDrop> drops = new ArrayList<>();
-        for (int guaranteed = 0; guaranteed < guaranteedDrops; guaranteed++)
-            add(drops, groupType);
-        for (int chance = 75; chance > 0 && random.nextInt(100) < chance; chance -= 25)
-            add(drops, groupType);
+    private List<LootDrop> reportRolls(List<LootDrop> drops) {
+        for (LootDrop drop : drops)
+            debug.debugAdmins("tc.bosses.debug.loot.added", "PH_AMOUNT", Integer.toString(drop.stack()), "PH_ITEM",
+                    drop.name());
         return drops;
-    }
-
-    private void add(List<LootDrop> drops, String groupType) {
-        LootEntry entry = catalog.choose(groupType, random);
-        if (entry == null)
-            return;
-        var definition = Definitions.getItemDefinition(entry.item);
-        if (definition == null)
-            return;
-        int min = Math.max(1, entry.minStack);
-        int max = Math.max(min, Math.min(definition.stacksize, entry.maxStack));
-        int stack = min + random.nextInt(max - min + 1);
-        debug.debugAdmins("tc.bosses.debug.loot.added", "PH_AMOUNT", Integer.toString(stack), "PH_ITEM",
-                definition.name);
-        drops.add(new LootDrop(definition.id, stack, definition.name));
     }
 
     private boolean populateLootSack(long storageId, String bossName, List<LootDrop> drops) {
@@ -167,33 +257,72 @@ public final class BossLootHandler {
     private record PendingLootSack(String bossName, List<LootDrop> drops) {
     }
 
-    private static final class LootEntry {
+    static final class LootEntry {
         String item;
         int weight;
         int minStack;
         int maxStack;
+        int minSpawnLevel = 1;
+        transient short itemId;
+        transient int stackLimit;
+
+        int rollStack(RandomGenerator random) {
+            int min = Math.clamp(minStack, 1, stackLimit);
+            int max = Math.clamp(maxStack, min, stackLimit);
+            return min + random.nextInt(max - min + 1);
+        }
     }
 
-    private static final class LootCatalog {
+    static final class LootCatalog {
         Map<String, List<LootEntry>> groups = new LinkedHashMap<>();
 
-        LootEntry choose(String groupType, Random random) {
-            List<LootEntry> entries = groups.getOrDefault(groupType, groups.get("default"));
-            if (entries == null || entries.isEmpty())
-                return null;
-            int total = entries.stream().filter(entry -> entry != null && entry.item != null && entry.weight > 0)
-                    .mapToInt(entry -> entry.weight).sum();
-            if (total <= 0)
-                return null;
-            int roll = random.nextInt(total);
+        List<LootDrop> rollDeath(BossGroup group, long npcId, RandomGenerator random) {
+            var rules = group.loot.rules;
+            if (rules == null)
+                return List.of();
+            if (npcId == group.boss)
+                return roll(rules.bossTable(), group.level, bossRollCount(group.level, group.damage.size()),
+                        true, false, random);
+            return roll(rules.followerTable(), group.level, rules.followerRolls(group.level, random),
+                    false, false, random);
+        }
+
+        List<LootDrop> roll(String table, int level, int rolls, boolean bonus, boolean legacy,
+                RandomGenerator random) {
+            List<LootEntry> eligible = eligible(table, level, legacy);
+            if (eligible.isEmpty() || rolls == 0)
+                return List.of();
+            long totalWeight = eligible.stream().mapToLong(entry -> entry.weight).sum();
+            List<LootDrop> drops = new ArrayList<>();
+            for (int roll = 0; roll < rolls; roll++)
+                drops.add(rollDrop(eligible, totalWeight, random));
+            if (bonus)
+                for (int chance = 75; chance > 0 && random.nextInt(100) < chance; chance -= 25)
+                    drops.add(rollDrop(eligible, totalWeight, random));
+            return drops;
+        }
+
+        private LootDrop rollDrop(List<LootEntry> entries, long totalWeight, RandomGenerator random) {
+            LootEntry entry = choose(entries, random.nextLong(totalWeight));
+            return new LootDrop(entry.itemId, entry.rollStack(random), entry.item);
+        }
+
+        List<LootEntry> eligible(String table, int level, boolean legacy) {
+            if (table == null)
+                return List.of();
+            List<LootEntry> entries = legacy ? groups.getOrDefault(table, groups.get("default")) : groups.get(table);
+            if (entries == null)
+                return List.of();
+            return entries.stream().filter(entry -> Math.max(1, level) >= Math.max(1, entry.minSpawnLevel)).toList();
+        }
+
+        static LootEntry choose(List<LootEntry> entries, long weightIndex) {
             for (LootEntry entry : entries) {
-                if (entry == null || entry.item == null || entry.weight <= 0)
-                    continue;
-                roll -= entry.weight;
-                if (roll < 0)
+                weightIndex -= entry.weight;
+                if (weightIndex < 0)
                     return entry;
             }
-            return null;
+            throw new IllegalArgumentException("Loot weight index exceeds table weight");
         }
     }
 }

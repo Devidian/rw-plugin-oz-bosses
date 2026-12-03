@@ -31,10 +31,14 @@ public final class BossThreatService {
             return;
         }
         BossSector sector = state.sector(player);
-        sector.threat += amount;
+        addThreat(sector, amount);
         sector.position = new Vector3f(player.getPosition());
         debug.debug(player, "tc.bosses.debug.threat.increased", "PH_AMOUNT", Integer.toString(amount),
                 "PH_ACTION", BossUtils.message(i18n, actionKey, player, actionReplacements));
+    }
+
+    static void addThreat(BossSector sector, int amount) {
+        sector.threat = (int) Math.min(Integer.MAX_VALUE, (long) sector.threat + Math.max(0, amount));
     }
 
     public int terrain(Player player) {

@@ -10,6 +10,11 @@ Boss group snapshots are replaced atomically. If a stored snapshot cannot be rea
 
 Sector-based boss events for Rising World. Player activities increase persistent sector threat; eligible sectors spawn configurable boss groups. `/ozboss` shows the ranking; admins can use `/ozboss spawn` in their current sector.
 
+The administrator **Sector threat** tab has five icon buttons with tooltips. Spawn uses the selected
+group type. Level Up picks a random active group in the sector and subtracts one `threat.threshold`
+from its threat, down to zero. Reset sets threat to zero, and Push adds the current threshold.
+The separate Remove Groups action asks for confirmation before removing the active groups.
+
 `settings.<world>.json` controls thresholds, NPC IDs, scaling, and optional Wallet bounty. The packaged
 `names.default.json`, `groups.default.json`, and `loot.default.json` are overwritten on every plugin update.
 On first start, the plugin copies each one to its editable runtime counterpart: `names.json`, `groups.json`, and
@@ -77,6 +82,74 @@ Every default group has separate male/female name catalogues and its own loot ta
 leather; humanoid tables favor ores and ingots. Stronger groups provide more valuable choices and larger stacks.
 Runtime `groups.json`, `names.json`, and `loot.json` remain update-safe and are not overwritten; merge changed packaged
 defaults manually or remove the corresponding runtime file to recreate it on startup.
+
+## Loot per enemy
+
+Definitions with only `lootTable` still award the group loot sack after a valid group victory.
+To opt in for a group, add `bossLootTable` and/or `followerLootTable` to that group in the editable
+`groups.json` and add or merge the referenced tables under `groups` in the editable `loot.json`.
+Once either role has a table, the group uses per-death loot. An omitted or unknown role table produces no loot
+for that role. The old `lootTable` is used only in legacy mode. Reload the Bosses settings, then spawn a new
+group. Active groups retain the role table keys and follower settings captured at spawn. Loot entries are
+read from the current loot catalogue when the enemy dies. Fresh installs already have examples for both roles.
+
+Example group in `groups.json`:
+
+```json
+{
+  "groups": [{
+    "key": "bandit_elite",
+    "npc": "bandit",
+    "bossLootTable": "elite_boss",
+    "followerLootTable": "elite_follower",
+    "followerLootChance": 50,
+    "followerLootMaxRolls": 5
+  }]
+}
+```
+
+Matching tables in `loot.json`:
+
+```json
+{
+  "groups": {
+    "elite_boss": [
+      { "item": "ironingot", "weight": 10, "minStack": 2, "maxStack": 4 },
+      { "item": "goldingot", "weight": 5, "minStack": 1, "maxStack": 2, "minSpawnLevel": 3 }
+    ],
+    "elite_follower": [
+      { "item": "bread", "weight": 20, "minStack": 1, "maxStack": 2 },
+      { "item": "coal", "weight": 5, "minStack": 1, "maxStack": 3, "minSpawnLevel": 2 }
+    ]
+  }
+}
+```
+
+- `minSpawnLevel` defaults to 1 and includes the specified level. Selection uses the group's level at death,
+  including level-ups after spawn. Only eligible items take part in the weighted draw. An empty eligible table drops
+  nothing. Each draw uses `minStack` and `maxStack`, bounded by the game's stack limit.
+- Each eligible follower kill gets one chance check from 0 to 100 percent (default 50). A success gives one
+  item roll per level up to `followerLootMaxRolls` (default 5, minimum 1).
+- Each eligible boss kill rolls `max(1, level) × max(1, damage contributors)` using the damage record at
+  the boss's death. The existing conditional bonus sequence of 75%, 50%, then 25% still applies. Later
+  follower kills cannot generate additional boss loot. A non-player kill invalidates the group's
+  victory and prevents further rolls. Loot already earned from valid kills remains available.
+- The plugin adds rolled items to the death event's existing corpse storage after the game's loot enhancement.
+  Vanilla items stay in place. If there is no accessible storage or only some items fit, the group keeps the
+  remaining quantities for one overflow sack at the final death location. No overflow means no sack.
+  The API exposes [the death storage ID](https://javadoc.rising-world.net/latest/net/risingworld/api/events/npc/NpcDeathEvent.html#getStorageID())
+  and [the corpse](https://javadoc.rising-world.net/latest/net/risingworld/api/objects/Corpse.html), with no
+  method to attach a replacement storage to the corpse.
+- The snapshot preserves rolled loot across reloads. If a reload interrupts the delayed corpse step before
+  it starts, the saved items go to the group's overflow. Admin removal of an active group also removes its
+  outstanding loot.
+
+**Crash recovery.** Corpse transfers are reserved in SQLite before mutating world storage. A server crash
+between that reservation and saving the confirmed remainder may lose that batch's affected items. The plugin
+does not replay the uncertain transfer. An overflow sack is prepared privately and its lookup is committed with
+consumption of the snapshot. A world crash can leave an orphan sack or storage before that commit, or leave
+a committed lookup with missing world data if the world write was lost. SQLite cannot commit atomically with
+the game world. A normal plugin reload preserves the pending loot and the lookup for published overflow sacks.
 
 ## Headhunter Informants
 

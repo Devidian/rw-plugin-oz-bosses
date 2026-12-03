@@ -3,6 +3,8 @@ package de.omegazirkel.risingworld.bosses;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.SequencedSet;
 import java.util.Map;
 
 import net.risingworld.api.World;
@@ -12,6 +14,7 @@ import net.risingworld.api.utils.Vector2i;
 
 /** Owns all in-memory boss state and its lookup rules. */
 public final class BossState {
+    private final SequencedSet<Long> recentBossDeaths = new LinkedHashSet<>();
     private final Map<Long, BossGroup> npcGroups = new HashMap<>();
     private final Map<Integer, BossGroup> activeGroups = new HashMap<>();
     private final Map<String, BossSector> sectors = new HashMap<>();
@@ -50,19 +53,27 @@ public final class BossState {
         if (group != null)
             return group;
         group = activeGroups.get(npc.getGroupID());
-        if (group != null && !group.finished) {
-            npcGroups.put(npc.getGlobalID(), group);
-            if (!group.members.contains(npc.getGlobalID()))
-                group.members.add(npc.getGlobalID());
-        }
+        if (group == null || group.finished || !group.members.contains(npc.getGlobalID()))
+            return null;
+        npcGroups.put(npc.getGlobalID(), group);
         return group;
     }
 
     BossGroup removeGroup(Npc npc) {
         BossGroup group = group(npc);
-        if (npc != null)
+        if (group != null && group.members.remove(npc.getGlobalID())) {
             npcGroups.remove(npc.getGlobalID());
-        return group;
+            recentBossDeaths.add(npc.getGlobalID());
+            if (recentBossDeaths.size() > 4096)
+                recentBossDeaths.removeFirst();
+            return group;
+        }
+        return null;
+    }
+
+    boolean alreadyRemoved(Npc npc) {
+        return npc != null && (recentBossDeaths.contains(npc.getGlobalID())
+                || activeGroups.containsKey(npc.getGroupID()));
     }
 
     BossGroup attacking(Player player) {
@@ -97,7 +108,7 @@ public final class BossState {
             return 0;
         if (settings.threshold <= 0)
             return 0;
-        int availableThreat = Math.max(0, sector.threat - sector.active * settings.threshold);
-        return Math.min(100, (availableThreat / settings.threshold) * settings.spawnChance);
+        long availableThreat = Math.max(0L, sector.threat - (long) sector.active * settings.threshold);
+        return (int) Math.min(100, (availableThreat / settings.threshold) * settings.spawnChance);
     }
 }

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+See [pending changes](changelog/unreleased/), including per-enemy loot and level requirements.
+
 ## [0.7.1] - 2026-12-01 | Rising World 0.9.4
 
 - Update the provided Rising World Plugin API to 0.9.4.

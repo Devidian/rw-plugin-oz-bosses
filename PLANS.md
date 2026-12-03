@@ -1,5 +1,7 @@
 # OZ Bosses plan
 
+- [x] Complete [per-enemy loot acceptance](docs/active/2026-12-03-enemy-loot.md) on Development.
+
 - [ ] Validate the next-300926 change on Development with a controlled player check.
 
 - [x] Scaffold standalone plugin from the current Maven baseline.

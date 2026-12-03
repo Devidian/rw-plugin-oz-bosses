@@ -23,7 +23,7 @@ public final class BossGroupAdminHandler {
     }
 
     public int clearSector(String sectorKey) {
-        List<BossGroup> targets = activeGroups.values().stream().filter(group -> group.sector.key.equals(sectorKey)).toList();
+        List<BossGroup> targets = activeGroups.values().stream().filter(group -> !group.finished && group.sector.key.equals(sectorKey)).toList();
         List<Long> members = targets.stream().flatMap(group -> group.members.stream()).distinct().toList();
         for (BossGroup group : targets) {
             activeGroups.remove(group.id);

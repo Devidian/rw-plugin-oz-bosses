@@ -77,10 +77,10 @@ public final class BossSpawnHandler {
         if (requestedGroup != null && requestedGroup.isBlank())
             requestedGroup = null;
         if (settings.get().maxBossesPerSector >= 0 && sector.active >= settings.get().maxBossesPerSector) {
-            if (requestedGroup == null && settings.get().levelUpOnOverflow && settings.get().maxBossesPerSector > 0)
-                levelUpRandomGroup(sector);
-            else
-                BossUtils.logger().info("Boss spawn skipped for sector " + sector.key + ": configured sector limit reached.");
+            if (requestedGroup == null && settings.get().levelUpOnOverflow && settings.get().maxBossesPerSector > 0
+                    && levelUpRandomGroup(sector))
+                return;
+            BossUtils.logger().info("Boss spawn skipped for sector " + sector.key + ": configured sector limit reached.");
             return;
         }
         List<SpawnDefinition> configuredGroups = configuredSpawnDefinitions();
@@ -116,6 +116,7 @@ public final class BossSpawnHandler {
         activeGroups.put(id, group);
         group.typeKey = text(definition.nameType(), BossUtils.enemyKey(boss, groups));
         group.lootKey = text(definition.lootTable(), group.typeKey);
+        group.loot.rules = definition.lootRules();
         group.genderKey = BossUtils.genderKey(boss);
         group.name = names.boss(group.typeKey, group.genderKey);
         group.memberNames.add(group.name);
@@ -151,16 +152,16 @@ public final class BossSpawnHandler {
                 group.sector.key, "PH_LEVEL", Integer.toString(group.level));
     }
 
-    private void levelUpRandomGroup(BossSector sector) {
+    boolean levelUpRandomGroup(BossSector sector) {
         List<BossGroup> candidates = activeGroups.values().stream()
                 .filter(group -> group.sector == sector && !group.finished).toList();
-        if (candidates.isEmpty()) {
-            BossUtils.logger().info("Boss spawn skipped for sector " + sector.key + ": configured sector limit reached.");
-            return;
-        }
-        sector.threat = Math.max(0, sector.threat - settings.get().threshold);
+        if (candidates.isEmpty())
+            return false;
+        int threshold = Math.max(0, settings.get().threshold);
+        sector.threat = (int) Math.max(0L, (long) sector.threat - threshold);
         BossGroup group = candidates.get(random.nextInt(candidates.size()));
         levelUp(group, World.getNpc(group.boss));
+        return true;
     }
 
     public void addFollower(BossGroup group, short type, Vector3f at) {
@@ -186,15 +187,19 @@ public final class BossSpawnHandler {
         return value(override, settings.get().healthPerLevel, 0);
     }
 
-    public void enhanceWeaponDrop(long storageId) {
+    public void enhanceWeaponDrop(long storageId, Runnable afterEnhancement) {
         plugin.executeDelayed(0.1f, () -> {
-            Storage storage = World.getStorage(storageId);
-            if (storage == null) return;
-            for (var item : storage.getItems())
-                if (item != null && item.getDefinition() != null) {
-                    item.setModifier(weaponModifier());
-                    item.setDurability(item.getDefinition().durability);
-                }
+            try {
+                Storage storage = storageId > 0 ? World.getStorage(storageId) : null;
+                if (storage != null)
+                    for (var item : storage.getItems())
+                        if (item != null && item.getDefinition() != null) {
+                            item.setModifier(weaponModifier());
+                            item.setDurability(item.getDefinition().durability);
+                        }
+            } finally {
+                afterEnhancement.run();
+            }
         });
     }
 
@@ -319,7 +324,7 @@ public final class BossSpawnHandler {
             var npc = Definitions.getNpcDefinition(type);
             String name = npc == null ? Short.toString(type) : npc.name;
             return new SpawnDefinition(Short.toString(type), name, type, type, 1, null, null, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null);
         }).toList();
     }
 

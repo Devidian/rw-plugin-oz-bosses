@@ -2,6 +2,7 @@ package de.omegazirkel.risingworld.bosses;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -12,9 +13,13 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+
+import de.omegazirkel.risingworld.bosses.BossLootHandler.LootDrop;
+import net.risingworld.api.utils.Vector3f;
 
 public class BossGroupPersistenceTest {
     @Test public void failedMemberAndDamageWritesPreservePriorSnapshotAfterReopen() throws Exception {
@@ -137,6 +142,77 @@ public class BossGroupPersistenceTest {
             assertEquals(1, count(db, "SELECT COUNT(*) FROM boss_scores WHERE id=7"));
             db.commit();
             assertEquals(1, count(db, "SELECT COUNT(*) FROM boss_scores WHERE id=7"));
+        }
+    }
+
+    @Test public void migratesOldGroupAndPreservesOnlyUndeliveredDropsThroughReload() throws Exception {
+        try (Connection db = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            try (Statement statement = db.createStatement()) {
+                statement.execute("CREATE TABLE boss_groups (id INTEGER PRIMARY KEY,sector_key TEXT,name TEXT,"
+                        + "boss_id INTEGER,level INTEGER,boss_defeated INTEGER,killer_name TEXT)");
+                statement.execute("INSERT INTO boss_groups VALUES (1,'1,1','Old',11,2,0,'Unknown')");
+            }
+            BossStateRepository repository = new BossStateRepository(db);
+            repository.initialize();
+            repository.initialize();
+            try (Statement statement = db.createStatement()) {
+                statement.execute("INSERT INTO boss_group_members VALUES (1,11)");
+            }
+            Map<Integer, BossGroup> active = new HashMap<>();
+            BossGroupPersistence persistence = new BossGroupPersistence(db, active);
+            BossGroup legacy = persistence.load(new HashMap<>()).get(1);
+            assertNull(legacy.loot.rules);
+            assertTrue(legacy.loot.pending.isEmpty());
+            assertEquals(List.of(11L), legacy.members);
+
+            legacy.boss = 99;
+            legacy.bossDefeated = true;
+            legacy.loot.rules = new BossGroupLoot.Rules("boss", "follower", 100, 4);
+            var overflow = List.of(new LootDrop((short) 7, 2, "coal"));
+            legacy.loot.pending.put(99L, overflow);
+            legacy.loot.position = new Vector3f(1, 2, 3);
+            legacy.loot.scheduledDeliveries = 1;
+            active.put(1, legacy);
+            assertTrue(persistence.save());
+
+            BossGroup restored = persistence.load(new HashMap<>()).get(1);
+            assertEquals(overflow, restored.loot.pending.get(99L));
+            assertEquals(legacy.loot.rules, restored.loot.rules);
+            assertEquals(legacy.loot.position, restored.loot.position);
+            assertEquals(0, restored.loot.scheduledDeliveries);
+            assertTrue(restored.bossDefeated);
+            assertEquals(List.of(11L), restored.members);
+        }
+    }
+
+    @Test public void publishingSackCommitsItsLookupAndConsumesOverflowTogether() throws Exception {
+        try (Connection db = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            new BossStateRepository(db).initialize();
+            Map<Integer, BossGroup> active = new HashMap<>();
+            var group = group(1, 11, 100);
+            group.finished = true;
+            group.members.clear();
+            group.loot.rules = new BossGroupLoot.Rules("boss", "follower", 100, 4);
+            group.loot.pending.put(11L, List.of(new LootDrop((short) 7, 2, "coal")));
+            active.put(1, group);
+            BossGroupPersistence persistence = new BossGroupPersistence(db, active);
+            assertTrue(persistence.save());
+
+            try (Statement statement = db.createStatement()) {
+                statement.execute("CREATE TRIGGER fail_sack BEFORE INSERT ON boss_loot_sacks "
+                        + "BEGIN SELECT RAISE(ABORT, 'injected sack failure'); END");
+            }
+            active.clear();
+            assertFalse(persistence.saveSack(5, 6));
+            assertTrue(persistence.load(new HashMap<>()).get(1).finished);
+            assertTrue(persistence.loadSacks().isEmpty());
+
+            try (Statement statement = db.createStatement()) {
+                statement.execute("DROP TRIGGER fail_sack");
+            }
+            assertTrue(persistence.saveSack(5, 6));
+            assertTrue(persistence.load(new HashMap<>()).isEmpty());
+            assertEquals(Map.of(5L, 6L), persistence.loadSacks());
         }
     }
 

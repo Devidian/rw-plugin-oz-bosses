@@ -10,6 +10,9 @@ Encounter spawning, combat and reward handling. BossRuntime wires handlers. The 
 - [`BossRuntime`](../../src/de/omegazirkel/risingworld/bosses/BossRuntime.java)
 - [`BossSpawnHandler`](../../src/de/omegazirkel/risingworld/bosses/BossSpawnHandler.java)
 - [`BossCombatHandler`](../../src/de/omegazirkel/risingworld/bosses/BossCombatHandler.java)
+- [`BossRewardHandler`](../../src/de/omegazirkel/risingworld/bosses/BossRewardHandler.java) rolls boss loot at the boss's death using its saved NPC ID. It delivers each batch after the vanilla enhancement and publishes overflow on completion.
+- [`BossLootHandler`](../../src/de/omegazirkel/risingworld/bosses/BossLootHandler.java) selects level-eligible loot and measures each storage transfer.
+- [`BossLootHandlerTest`](../../src-test/de/omegazirkel/risingworld/bosses/BossLootHandlerTest.java) covers both kill orders, chance, level thresholds, quantity and partial storage results.
 - [`BossThreatService`](../../src/de/omegazirkel/risingworld/bosses/BossThreatService.java)
 - [`BossCombatHandlerTest`](../../src-test/de/omegazirkel/risingworld/bosses/BossCombatHandlerTest.java)
 - [`WalletBridge`](../../src/de/omegazirkel/risingworld/bosses/WalletBridge.java) preserves the local bounty API and delegates optional lookup to OZ Tools. [`WalletBridgeTest`](../../src-test/de/omegazirkel/risingworld/bosses/WalletBridgeTest.java) covers missing and replaced providers.

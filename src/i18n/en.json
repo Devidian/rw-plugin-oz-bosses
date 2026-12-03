@@ -168,6 +168,14 @@
           "type": "Boss group",
           "unavailable": "No known spawn position for this sector yet."
         },
+        "sector": {
+          "level-up": "Level up a random boss group",
+          "reset": "Reset threat to 0",
+          "push": "Increase threat by one threshold",
+          "clear": "Remove all active groups",
+          "no-group": "No active boss group in this sector.",
+          "unavailable": "This sector is unavailable."
+        },
         "subtitle": "Event ranking and sector activity",
         "tab": {
           "npcs": "Boss groups",

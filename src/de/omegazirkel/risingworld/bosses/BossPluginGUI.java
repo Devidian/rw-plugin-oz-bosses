@@ -18,6 +18,8 @@ public final class BossPluginGUI {
 
     public BossPluginGUI(Plugin plugin, BossOverlayController overlays, BossInformantService informants) {
         AssetManager.loadIconFromPlugin(plugin, "oz-bosses");
+        AssetManager.loadIconFromPlugin(plugin, "bosses-sector-level-up");
+        AssetManager.loadIconFromPlugin(plugin, "bosses-sector-push");
         AssetManager.loadIconFromPlugin(plugin, "informant-male");
         AssetManager.loadIconFromPlugin(plugin, "informant-female");
         pluginName = plugin.getDescription("name");

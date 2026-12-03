@@ -65,7 +65,7 @@ public final class BossGroupCatalog {
                     bossNpc.id, followerNpc.id, group.weight == null ? 1 : group.weight,
                     group.nameType, group.lootTable, group.bossBaseHealth,
                     group.bossHealthPerLevel, group.followerBaseHealth, group.followerHealthPerLevel,
-                    group.minSpawnDistance, group.outfits, group.weapons));
+                    group.minSpawnDistance, group.outfits, group.weapons, group.lootRules()));
         }
         return result;
     }
@@ -149,14 +149,29 @@ public final class BossGroupCatalog {
     public record SpawnDefinition(String key, String displayName, short bossNpcType, short followerNpcType,
             int weight, String nameType, String lootTable, Integer bossBaseHealth, Integer bossHealthPerLevel,
             Integer followerBaseHealth, Integer followerHealthPerLevel, Integer minSpawnDistance,
-            List<List<String>> outfits, List<String> weapons) {
+            List<List<String>> outfits, List<String> weapons, BossGroupLoot.Rules lootRules) {
     }
 
-    private static final class Definition {
-        String key, name, npc, followerNpc, nameType, lootTable;
+    static final class Definition {
+        String key, name, npc, followerNpc, nameType, lootTable, bossLootTable, followerLootTable;
+        Integer followerLootChance, followerLootMaxRolls;
         Integer weight, bossBaseHealth, bossHealthPerLevel, followerBaseHealth, followerHealthPerLevel,
                 minSpawnDistance;
         List<List<String>> outfits;
         List<String> weapons;
+
+        BossGroupLoot.Rules lootRules() {
+            String bossTable = tableKey(bossLootTable);
+            String followerTable = tableKey(followerLootTable);
+            if (bossTable == null && followerTable == null)
+                return null;
+            int chance = followerLootChance == null ? 50 : Math.clamp(followerLootChance, 0, 100);
+            int cap = followerLootMaxRolls == null ? 5 : Math.max(1, followerLootMaxRolls);
+            return new BossGroupLoot.Rules(bossTable, followerTable, chance, cap);
+        }
+
+        private static String tableKey(String value) {
+            return value == null || value.isBlank() ? null : value.trim();
+        }
     }
 }

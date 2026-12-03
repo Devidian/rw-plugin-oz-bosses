@@ -41,6 +41,8 @@ public final class BossGroupRehydrationHandler {
             restored.putIfAbsent(recovered.getKey(), recovered.getValue());
         for (BossGroup group : restored.values()) {
             activeGroups.put(group.id, group);
+            if (group.finished)
+                continue;
             for (long memberId : new ArrayList<>(group.members)) {
                 Npc npc = World.getNpc(memberId);
                 if (npc == null || npc.isDead()) { group.members.remove(memberId); continue; }
@@ -48,7 +50,12 @@ public final class BossGroupRehydrationHandler {
                 group.memberNames.add(npc.getName());
                 npcGroups.put(memberId, group);
             }
-            if (group.members.isEmpty()) { activeGroups.remove(group.id); continue; }
+            if (group.members.isEmpty()) {
+                group.finished = true;
+                if (group.loot.pending.isEmpty())
+                    activeGroups.remove(group.id);
+                continue;
+            }
             group.sector.active++;
         }
         persistence.save();

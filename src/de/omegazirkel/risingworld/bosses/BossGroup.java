@@ -19,6 +19,7 @@ public final class BossGroup {
     public final List<Long> members = new ArrayList<>();
     public final Map<Integer, Long> damage = new HashMap<>();
     public final Set<String> memberNames = new HashSet<>();
+    BossGroupLoot loot = new BossGroupLoot();
     public long boss;
     public int level = 1;
     public boolean finished;

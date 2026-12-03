@@ -3,6 +3,7 @@ package de.omegazirkel.risingworld.bosses.ui;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import de.omegazirkel.risingworld.bosses.BossViewService;
 import de.omegazirkel.risingworld.bosses.BossInformantService;
@@ -10,6 +11,7 @@ import de.omegazirkel.risingworld.tools.I18n;
 import de.omegazirkel.risingworld.tools.ui.BasePluginOverlayWithTabs;
 import de.omegazirkel.risingworld.tools.ui.AdvancedButton;
 import de.omegazirkel.risingworld.tools.ui.AdvancedButtonFactory;
+import de.omegazirkel.risingworld.tools.ui.AssetManager;
 import de.omegazirkel.risingworld.tools.ui.Dropdown;
 import de.omegazirkel.risingworld.tools.ui.DropdownOption;
 import de.omegazirkel.risingworld.tools.ui.OZUIElement;
@@ -57,10 +59,21 @@ public final class BossOverlay extends BasePluginOverlayWithTabs {
         body.addChild(table);
     }
     private void threatTable() {
-        TableScrollView table = new TableScrollView(Arrays.asList(t().get("tc.bosses.ui.th.sector", uiPlayer), t().get("tc.bosses.ui.th.threat", uiPlayer), t().get("tc.bosses.ui.th.active", uiPlayer), t().get("tc.bosses.ui.th.spawn.chance", uiPlayer), t().get("tc.bosses.ui.th.action", uiPlayer)), Arrays.asList(28f, 18f, 18f, 18f, 18f));
-        table.setPosition(0, 44, false); table.setScrollBodyHeight(TABLE_HEIGHT - 44);
-        if (view.threatLevels().isEmpty()) table.addRow(textRow(t().get("tc.bosses.ui.empty", uiPlayer), 100));
-        else for (BossViewService.SectorRow row : view.threatLevels()) table.addRow(new TableRow(Arrays.asList(cell(row.sector(),28),cell(row.threat(),18),cell(row.activeGroups(),18),cell(row.spawnChance() + "%",18),actionCell(row))));
+        TableScrollView table = new TableScrollView(List.of(
+                t().get("tc.bosses.ui.th.sector", uiPlayer),
+                t().get("tc.bosses.ui.th.threat", uiPlayer),
+                t().get("tc.bosses.ui.th.active", uiPlayer),
+                t().get("tc.bosses.ui.th.spawn.chance", uiPlayer),
+                t().get("tc.bosses.ui.th.action", uiPlayer)), List.of(20f, 17f, 18f, 16f, 29f));
+        table.setPosition(0, 44, false);
+        table.setScrollBodyHeight(TABLE_HEIGHT - 44);
+        var rows = view.threatLevels();
+        if (rows.isEmpty())
+            table.addRow(textRow(t().get("tc.bosses.ui.empty", uiPlayer), 100));
+        else
+            for (var row : rows)
+                table.addRow(new TableRow(List.of(cell(row.sector(), 20), cell(row.threat(), 17),
+                        cell(row.activeGroups(), 18), cell(row.spawnChance() + "%", 16), actionCell(row))));
         body.addChild(table);
         UILabel typeLabel = new UILabel(t().get("tc.bosses.ui.spawn.type", uiPlayer));
         typeLabel.setPosition(12, 10, false); typeLabel.setSize(140, 30, false); typeLabel.setFontSize(13); body.addChild(typeLabel);
@@ -86,18 +99,47 @@ public final class BossOverlay extends BasePluginOverlayWithTabs {
     }
     private TableRow textRow(String text, float width) { return new TableRow(Arrays.asList(cell(text, width))); }
     private TableCell actionCell(BossViewService.SectorRow row) {
-        OZUIElement actions = new OZUIElement(); actions.setSize(148, 28, false);
-        AdvancedButton spawn = AdvancedButtonFactory.defaultButton(t().get("tc.bosses.ui.spawn", uiPlayer), event -> { if (view.spawnInSector(row.sector(), selectedSpawnType)) rebuild(); else uiPlayer.sendTextMessage(t().get("tc.bosses.ui.spawn.unavailable", uiPlayer)); });
-        spawn.setPivot(Pivot.MiddleLeft); spawn.setPosition(0, 50, true); spawn.setSize(72, 26, false); actions.addChild(spawn);
-        AdvancedButton clear = AdvancedButtonFactory.danger(t().get("tc.bosses.ui.clear", uiPlayer), event -> showClearConfirmation(row));
-        clear.setPivot(Pivot.MiddleLeft); clear.setPosition(76, 50, true); clear.setSize(72, 26, false); actions.addChild(clear);
-        return new TableCell(actions, 18);
+        OZUIElement actions = new OZUIElement();
+        actions.setSize(156, 28, false);
+        String sector = row.sector();
+        addSectorButton(actions, 0, "oz-bosses", "tc.bosses.ui.spawn", false,
+                () -> refreshSector(() -> view.spawnInSector(uiPlayer, sector, selectedSpawnType),
+                        "tc.bosses.ui.spawn.unavailable"));
+        addSectorButton(actions, 32, "bosses-sector-level-up", "tc.bosses.ui.sector.level-up", false,
+                () -> refreshSector(() -> view.levelUpInSector(uiPlayer, sector), "tc.bosses.ui.sector.no-group"));
+        addSectorButton(actions, 64, "undo", "tc.bosses.ui.sector.reset", false,
+                () -> refreshSector(() -> view.resetThreat(uiPlayer, sector), "tc.bosses.ui.sector.unavailable"));
+        addSectorButton(actions, 96, "bosses-sector-push", "tc.bosses.ui.sector.push", false,
+                () -> refreshSector(() -> view.pushThreat(uiPlayer, sector), "tc.bosses.ui.sector.unavailable"));
+        addSectorButton(actions, 128, "close", "tc.bosses.ui.sector.clear", true,
+                () -> showClearConfirmation(row));
+        return new TableCell(actions, 29);
     }
+
+    private void addSectorButton(OZUIElement actions, int x, String icon, String tooltip, boolean danger,
+            Runnable onClick) {
+        AdvancedButton button = danger ? AdvancedButtonFactory.danger("", event -> onClick.run())
+                : AdvancedButtonFactory.defaultButton("", event -> onClick.run());
+        button.setSurfaceIcon(AssetManager.getIcon(uiPlayer, icon));
+        button.setTextTooltip(t().get(tooltip, uiPlayer));
+        button.setPivot(Pivot.UpperLeft);
+        button.setPosition(x, 1, false);
+        button.setSize(28, 26, false);
+        actions.addChild(button);
+    }
+
+    private void refreshSector(BooleanSupplier action, String unavailableMessage) {
+        if (action.getAsBoolean())
+            rebuild();
+        else
+            uiPlayer.sendTextMessage(t().get(unavailableMessage, uiPlayer));
+    }
+
     private void showClearConfirmation(BossViewService.SectorRow row) {
         OZUIElement dialog = new OZUIElement(); dialog.setPivot(Pivot.MiddleCenter); dialog.setPosition(50, 50, true); dialog.setSize(410, 190, false); dialog.setBackgroundColor(0, 0, 0, 0.94f); dialog.setBorder(1); dialog.setBorderColor(0.95f, 0.35f, 0.25f, 0.8f); addChild(dialog);
         UILabel text = new UILabel(t().get("tc.bosses.ui.clear.confirm", uiPlayer).replace("PH_SECTOR", row.sector())); text.setPivot(Pivot.UpperLeft); text.setPosition(20, 22, false); text.setSize(370, 78, false); text.setFontSize(15); text.setTextWrap(true); dialog.addChild(text);
         AdvancedButton cancel = AdvancedButtonFactory.cancel(t().get("tc.bosses.ui.cancel", uiPlayer), event -> removeChild(dialog)); cancel.setPivot(Pivot.UpperLeft); cancel.setPosition(20, 132, false); cancel.setSize(140, 32, false); dialog.addChild(cancel);
-        AdvancedButton confirm = AdvancedButtonFactory.danger(t().get("tc.bosses.ui.clear", uiPlayer), event -> { removeChild(dialog); int cleared = view.clearActiveGroups(row.sector()); uiPlayer.sendTextMessage(t().get("tc.bosses.ui.clear.done", uiPlayer).replace("PH_COUNT", Integer.toString(cleared))); rebuild(); }); confirm.setPivot(Pivot.UpperLeft); confirm.setPosition(250, 132, false); confirm.setSize(140, 32, false); dialog.addChild(confirm);
+        AdvancedButton confirm = AdvancedButtonFactory.danger(t().get("tc.bosses.ui.clear", uiPlayer), event -> { removeChild(dialog); int cleared = view.clearActiveGroups(uiPlayer, row.sector()); uiPlayer.sendTextMessage(t().get("tc.bosses.ui.clear.done", uiPlayer).replace("PH_COUNT", Integer.toString(cleared))); rebuild(); }); confirm.setPivot(Pivot.UpperLeft); confirm.setPosition(250, 132, false); confirm.setSize(140, 32, false); dialog.addChild(confirm);
     }
     private TableCell npcActionCell(BossViewService.NamedNpcRow npc) {
         OZUIElement actions = new OZUIElement(); actions.setSize(148, 28, false);
