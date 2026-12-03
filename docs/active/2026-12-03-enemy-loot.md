@@ -103,7 +103,6 @@ removed from the corpse, and the quantity removed from the overflow sack.
 
 ## Development rollback
 
-The pre-test JAR, both packaged defaults, runtime JSON and a consistent
-SQLite copy are in `/root/oz-bosses-loot-development-20261203/before` on V80.
-Before a downgrade, resolve pending loot and unclaimed overflow sacks because
-older builds cannot open or manage them.
+The Development backup includes the pre-test JAR, both packaged defaults,
+runtime JSON and a consistent SQLite copy. Before a downgrade, resolve pending
+loot and unclaimed overflow sacks because older builds cannot open or manage them.

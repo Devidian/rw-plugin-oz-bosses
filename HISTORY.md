@@ -4,7 +4,12 @@
 
 ## Unreleased
 
-See [pending changes](changelog/unreleased/), including per-enemy loot and level requirements.
+## [0.8.0] - 2026-12-03 | Enemy loot and sector controls
+
+- Add separate boss and follower loot tables with inclusive item level requirements. Followers can gain more rolls as the encounter levels up.
+- Deliver loot to the existing corpse storage where possible. Pending quantities survive plugin reloads and go into one overflow sack at the end of the encounter.
+- Preserve the original group loot behavior for legacy configuration.
+- Add Level Up, Reset and Push to the administrator Sector Threat tab, with localized icon tooltips.
 
 ## [0.7.1] - 2026-12-01 | Rising World 0.9.4
 
