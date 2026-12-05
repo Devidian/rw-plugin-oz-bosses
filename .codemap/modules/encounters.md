@@ -7,6 +7,8 @@ Encounter spawning, combat and reward handling. BossRuntime wires handlers. The 
 
 ## Source and tests
 
+- [`BossRemoteConfiguration`](../../src/de/omegazirkel/risingworld/bosses/BossRemoteConfiguration.java) owns opt-in, revision-aware Manager operations over `groups.json`, `loot.json` and `names.json` through `bossConfigurationV1` and `bossNameGroupsV1`. Its shared revision covers all three files.
+- [`BossNameCatalog`](../../src/de/omegazirkel/risingworld/bosses/BossNameCatalog.java) resolves implicit name groups and provides per-encounter snapshots used by later followers. The existing group snapshot stores the selected name lists.
 - [`BossRuntime`](../../src/de/omegazirkel/risingworld/bosses/BossRuntime.java)
 - [`BossSpawnHandler`](../../src/de/omegazirkel/risingworld/bosses/BossSpawnHandler.java)
 - [`BossCombatHandler`](../../src/de/omegazirkel/risingworld/bosses/BossCombatHandler.java)

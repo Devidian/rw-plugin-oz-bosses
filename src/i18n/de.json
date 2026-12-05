@@ -322,8 +322,14 @@
         "label": "Beispiele"
       },
       "integrations": {
-        "desc": "Optionale Wallet-Anbindung.",
+        "desc": "Optionale Anbindung an Wallet und Rising World Manager.",
         "label": "Integrationen"
+      },
+      "manager": {
+        "remoteconfiguration": {
+          "desc": "Erlaubt verifizierten Serveradmins, Boss- und Lootgruppen im Rising World Manager zu bearbeiten.",
+          "label": "Boss-Editor im Manager freigeben"
+        }
       },
       "informant": {
         "baseprice": {"desc": "Münzpreis für jedes lebende Mitglied einer Bossgruppe.", "label": "Kopfgeldjäger-Preis je Gruppenmitglied"},

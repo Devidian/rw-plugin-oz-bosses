@@ -86,7 +86,7 @@ public final class BossGroupPersistence {
                         groupQuery.setInt(7, group.invalid ? 1 : 0); groupQuery.setString(8, group.killerName);
                         groupQuery.setString(9, group.typeKey); groupQuery.setString(10, group.lootKey); groupQuery.setString(11, group.genderKey);
                         groupQuery.setString(12, group.definitionKey); groupQuery.setInt(13, group.killerDbId);
-                        groupQuery.setString(14, group.loot.rules == null ? null : JSON.toJson(group.loot));
+                        groupQuery.setString(14, group.loot.rules == null && group.loot.definition == null && group.loot.catalog == null ? null : JSON.toJson(group.loot));
                         groupQuery.setInt(15, group.finished ? 1 : 0);
                         groupQuery.addBatch();
                         for (long member : group.members) { memberQuery.setInt(1, group.id); memberQuery.setLong(2, member); memberQuery.addBatch(); }
@@ -159,7 +159,7 @@ public final class BossGroupPersistence {
                 String lootSnapshot = result.getString("loot_snapshot");
                 if (lootSnapshot != null) {
                     group.loot = JSON.fromJson(lootSnapshot, BossGroupLoot.class);
-                    if (group.loot == null || group.loot.rules == null || group.loot.pending == null)
+                    if (group.loot == null || group.loot.pending == null)
                         throw new IllegalStateException("Incomplete loot snapshot for group " + group.id);
                 }
                 groups.put(group.id, group);

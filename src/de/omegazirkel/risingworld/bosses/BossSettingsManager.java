@@ -63,7 +63,8 @@ public final class BossSettingsManager {
                 setting(file, "boss.levelUpOnOverflow", AdminSettingsType.BOOLEAN),
                 group("informant"), setting(file, "informant.basePrice", AdminSettingsType.INTEGER),
                 group("integrations"), setting(file, "wallet.enabled", AdminSettingsType.BOOLEAN),
-                setting(file, "wallet.bountyPercent", AdminSettingsType.DECIMAL)));
+                setting(file, "wallet.bountyPercent", AdminSettingsType.DECIMAL),
+                setting(file, "manager.remoteConfiguration", AdminSettingsType.BOOLEAN)));
         entries.addAll(current.eventLogs.entries(file));
         return entries;
     }

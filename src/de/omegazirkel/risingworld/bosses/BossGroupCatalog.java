@@ -19,8 +19,9 @@ import net.risingworld.api.objects.Npc;
 /** File-backed NPC type to name/loot-table mapping from groups.json. */
 public final class BossGroupCatalog {
     private List<Definition> groups = new ArrayList<>();
+    private boolean disableTypesFallback;
 
-    public void load(Plugin plugin) {
+    public boolean load(Plugin plugin) {
         Path path = Path.of(plugin.getPath(), "groups.json");
         try {
             BossUtils.copyRuntimeConfig(plugin, path, "groups.default.json");
@@ -40,12 +41,26 @@ public final class BossGroupCatalog {
                                         if (group.weapons == null) group.weapons = fallback.weapons;
                                     });
             }
-            groups = parsed == null || parsed.groups == null ? new ArrayList<>() : validated(parsed.groups);
+            if (parsed == null || parsed.groups == null) throw new IllegalArgumentException("Missing groups array");
+            groups = validated(parsed.groups);
+            disableTypesFallback = parsed.disableTypesFallback;
+            return true;
         } catch (Exception ex) {
             BossUtils.logger().error("Cannot load boss groups: " + ex.getMessage());
-            groups = new ArrayList<>();
+            return false;
         }
     }
+
+    record State(List<Definition> groups, boolean disableTypesFallback) { }
+
+    State state() { return new State(groups, disableTypesFallback); }
+
+    void restore(State state) {
+        groups = state.groups();
+        disableTypesFallback = state.disableTypesFallback();
+    }
+
+    boolean useTypesFallback() { return !disableTypesFallback; }
 
     public List<SpawnDefinition> spawnDefinitions() {
         List<SpawnDefinition> result = new ArrayList<>();
@@ -65,7 +80,8 @@ public final class BossGroupCatalog {
                     bossNpc.id, followerNpc.id, group.weight == null ? 1 : group.weight,
                     group.nameType, group.lootTable, group.bossBaseHealth,
                     group.bossHealthPerLevel, group.followerBaseHealth, group.followerHealthPerLevel,
-                    group.minSpawnDistance, group.outfits, group.weapons, group.lootRules()));
+                    group.minSpawnDistance, group.outfits, group.weapons, group.lootRules(),
+                    "WATER".equalsIgnoreCase(group.spawnEnvironment) ? "WATER" : "LAND"));
         }
         return result;
     }
@@ -81,11 +97,17 @@ public final class BossGroupCatalog {
         return group == null ? null : group.key;
     }
 
-    public String nameType(Npc npc) { Definition group = find(npc); return group == null || blank(group.nameType) ? null : group.nameType; }
+    public String nameType(Npc npc) { return nameType(npc == null ? null : npc.getDefinition()); }
+
+    String nameType(net.risingworld.api.definitions.Npcs.NpcDefinition npc) { Definition group = find(npc); return group == null || blank(group.nameType) ? null : group.nameType; }
     public String lootTable(Npc npc, String fallback) { Definition group = find(npc); return group == null || blank(group.lootTable) ? fallback : group.lootTable; }
     private Definition find(Npc npc) {
-        if (npc == null || npc.getDefinition() == null || npc.getDefinition().name == null) return null;
-        return groups.stream().filter(group -> sameNpc(group.npc, npc)).findFirst().orElse(null);
+        return npc == null ? null : find(npc.getDefinition());
+    }
+
+    private Definition find(net.risingworld.api.definitions.Npcs.NpcDefinition npc) {
+        if (npc == null || npc.name == null) return null;
+        return groups.stream().filter(group -> sameNpc(group.npc, npc.id)).findFirst().orElse(null);
     }
 
     private List<Definition> validated(List<Definition> parsed) {
@@ -93,6 +115,11 @@ public final class BossGroupCatalog {
         for (Definition group : parsed) {
             if (group == null || blank(group.npc)) {
                 BossUtils.logger().warn("Ignoring group without an NPC type in groups.json");
+                continue;
+            }
+            if (!blank(group.spawnEnvironment) && !"LAND".equalsIgnoreCase(group.spawnEnvironment)
+                    && !"WATER".equalsIgnoreCase(group.spawnEnvironment)) {
+                BossUtils.logger().warn("Ignoring group with invalid spawn environment: " + group.key);
                 continue;
             }
             group.key = blank(group.key) ? group.npc.trim().toLowerCase(Locale.ROOT) : group.key.trim();
@@ -127,9 +154,9 @@ public final class BossGroupCatalog {
         return null;
     }
 
-    private boolean sameNpc(String configured, Npc npc) {
+    private boolean sameNpc(String configured, short npcId) {
         var definition = npcDefinition(configured);
-        return definition != null && npc.getDefinition() != null && definition.id == npc.getDefinition().id;
+        return definition != null && definition.id == npcId;
     }
 
     private net.risingworld.api.definitions.Npcs.NpcDefinition npcDefinition(String configured) {
@@ -149,11 +176,11 @@ public final class BossGroupCatalog {
     public record SpawnDefinition(String key, String displayName, short bossNpcType, short followerNpcType,
             int weight, String nameType, String lootTable, Integer bossBaseHealth, Integer bossHealthPerLevel,
             Integer followerBaseHealth, Integer followerHealthPerLevel, Integer minSpawnDistance,
-            List<List<String>> outfits, List<String> weapons, BossGroupLoot.Rules lootRules) {
+            List<List<String>> outfits, List<String> weapons, BossGroupLoot.Rules lootRules, String spawnEnvironment) {
     }
 
     static final class Definition {
-        String key, name, npc, followerNpc, nameType, lootTable, bossLootTable, followerLootTable;
+        String key, name, npc, followerNpc, nameType, lootTable, bossLootTable, followerLootTable, spawnEnvironment;
         Integer followerLootChance, followerLootMaxRolls;
         Integer weight, bossBaseHealth, bossHealthPerLevel, followerBaseHealth, followerHealthPerLevel,
                 minSpawnDistance;

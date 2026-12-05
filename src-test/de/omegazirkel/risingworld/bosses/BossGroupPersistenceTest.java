@@ -172,12 +172,27 @@ public class BossGroupPersistenceTest {
             legacy.loot.pending.put(99L, overflow);
             legacy.loot.position = new Vector3f(1, 2, 3);
             legacy.loot.scheduledDeliveries = 1;
+            legacy.loot.definition = new BossGroupCatalog.SpawnDefinition("shark", "Shark", (short) 2,
+                    (short) 3, 1, null, null, 100, 10, 50, 5, null, null, null,
+                    legacy.loot.rules, "WATER");
+            legacy.loot.catalog = new BossLootHandler.LootCatalog();
+            var entry = new BossLootHandler.LootEntry();
+            entry.item = "coal";
+            entry.itemId = 7;
+            entry.stackLimit = 64;
+            entry.weight = 1;
+            entry.minStack = 1;
+            entry.maxStack = 2;
+            legacy.loot.catalog.groups.put("boss", List.of(entry));
             active.put(1, legacy);
             assertTrue(persistence.save());
 
             BossGroup restored = persistence.load(new HashMap<>()).get(1);
             assertEquals(overflow, restored.loot.pending.get(99L));
             assertEquals(legacy.loot.rules, restored.loot.rules);
+            assertEquals(legacy.loot.definition, restored.loot.definition);
+            assertEquals(7, restored.loot.catalog.groups.get("boss").get(0).itemId);
+            assertEquals(64, restored.loot.catalog.groups.get("boss").get(0).stackLimit);
             assertEquals(legacy.loot.position, restored.loot.position);
             assertEquals(0, restored.loot.scheduledDeliveries);
             assertTrue(restored.bossDefeated);

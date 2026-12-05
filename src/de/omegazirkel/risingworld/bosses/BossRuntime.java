@@ -29,6 +29,9 @@ public final class BossRuntime {
     private BossStateRepository stateRepository;
     private BossGroupPersistence groupPersistence;
     private BossLootHandler lootHandler;
+    private BossSpawnHandler spawn;
+    private BossRemoteConfiguration remoteConfiguration;
+    private boolean rehydrationComplete;
     private BossPlayerActionHandler playerActions;
     private BossCombatHandler combat;
     private BossInteractionHandler interactions;
@@ -41,8 +44,8 @@ public final class BossRuntime {
     public void enable() {
         I18n i18n = I18n.getInstance(plugin);
         settings = new BossSettingsManager(plugin, i18n);
-        names.load(plugin);
-        groups.load(plugin);
+        boolean namesLoaded = names.load(plugin);
+        boolean groupsLoaded = groups.load(plugin);
 
         db = SQLiteConnectionFactory.open(plugin);
         stateRepository = new BossStateRepository(db);
@@ -58,16 +61,17 @@ public final class BossRuntime {
         DiscordBridge discord = new DiscordBridge(plugin);
         BossAnnouncementHandler announcements = new BossAnnouncementHandler(i18n, settings::current, discord, playerSettings);
         lootHandler = new BossLootHandler(plugin, debug, i18n);
-        lootHandler.load();
+        boolean lootLoaded = lootHandler.load();
         groupPersistence.loadSacks().forEach(lootHandler::registerOverflowSack);
 
         BossGroupRehydrationHandler rehydration = new BossGroupRehydrationHandler(state.activeGroups(),
                 state.npcGroups(), state.sectors(), groupPersistence, groups, names);
         BossGroupAdminHandler groupAdmin = new BossGroupAdminHandler(state.activeGroups(), state.npcGroups(),
                 groupPersistence);
-        BossSpawnHandler spawn = new BossSpawnHandler(plugin, state.activeGroups(), state.npcGroups(),
-                state.sectors(), state.scores(), settings::current, groups, names, groupPersistence,
+        spawn = new BossSpawnHandler(plugin, state.activeGroups(), state.npcGroups(),
+                state.sectors(), state.scores(), settings::current, groups, lootHandler, names, groupPersistence,
                 stateRepository, announcements);
+        remoteConfiguration = new BossRemoteConfiguration(plugin, settings::current, groups, lootHandler, names, spawn, groupPersistence);
         BossRewardHandler rewards = new BossRewardHandler(state.activeGroups(), new WalletBridge(plugin),
                 lootHandler, settings::current, announcements, groupPersistence, i18n);
         informants = new BossInformantService(plugin, state, settings::current, informantRepository, i18n);
@@ -81,7 +85,12 @@ public final class BossRuntime {
         interactions = new BossInteractionHandler(view, overlays, lootHandler);
 
         plugin.executeDelayed(2f, () -> {
-            rehydration.rehydrate();
+            if (!rehydration.rehydrate() || !spawn.captureActiveSnapshots() || !groupPersistence.save()) {
+                BossUtils.logger().error("Boss configuration unavailable until encounter recovery completes");
+                return;
+            }
+            rehydrationComplete = true;
+            if (groupsLoaded && lootLoaded && namesLoaded) remoteConfiguration.refresh();
             for (BossGroup group : java.util.List.copyOf(state.activeGroups().values()))
                 if (group.finished)
                     rewards.flushOverflow(group);
@@ -92,6 +101,7 @@ public final class BossRuntime {
     }
 
     public void disable() {
+        if (remoteConfiguration != null) remoteConfiguration.close();
         saveRuntimeState();
         if (groupPersistence != null)
             groupPersistence.save();
@@ -108,10 +118,32 @@ public final class BossRuntime {
     }
 
     public void reloadSettings() {
+        if (remoteConfiguration != null) remoteConfiguration.close();
+        if (!rehydrationComplete) {
+            BossUtils.logger().warn("Cannot reload boss configuration before encounter recovery completes");
+            return;
+        }
+        if (spawn != null) {
+            if (!spawn.captureActiveSnapshots() || !groupPersistence.save()) {
+                BossUtils.logger().error("Cannot reload boss configuration without saving active snapshots");
+                return;
+            }
+        }
         settings.reload();
-        names.load(plugin);
-        groups.load(plugin);
-        lootHandler.load();
+        BossNameCatalog previousNames = names.current();
+        boolean namesLoaded = names.load(plugin);
+        BossGroupCatalog.State previousGroups = groups.state();
+        BossLootHandler.LootCatalog previousLoot = lootHandler.currentCatalog();
+        boolean groupsLoaded = groups.load(plugin);
+        boolean lootLoaded = lootHandler.load();
+        if (!groupsLoaded || !lootLoaded || !namesLoaded) {
+            names.restore(previousNames);
+            groups.restore(previousGroups);
+            lootHandler.restoreCatalog(previousLoot);
+            BossUtils.logger().error("Boss configuration reload failed; previous active configuration retained");
+            return;
+        }
+        if (remoteConfiguration != null) remoteConfiguration.refresh();
     }
 
     public boolean erasePlayerData(int playerDbId, String playerName) {

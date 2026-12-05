@@ -41,22 +41,24 @@ public final class BossLootHandler {
         this.i18n = i18n;
     }
 
-    public void load() {
+    public boolean load() {
         Path path = Path.of(plugin.getPath(), "loot.json");
         try {
             BossUtils.copyRuntimeConfig(plugin, path, "loot.default.json");
-            catalog = new GsonBuilder().setPrettyPrinting().create()
+            LootCatalog candidate = new GsonBuilder().setPrettyPrinting().create()
                     .fromJson(Files.readString(path, StandardCharsets.UTF_8), LootCatalog.class);
-            if (catalog == null || catalog.groups == null)
-                catalog = new LootCatalog();
-            validateCatalog();
+            if (candidate == null || candidate.groups == null)
+                throw new IllegalArgumentException("Missing loot groups");
+            validateCatalog(candidate);
+            catalog = candidate;
+            return true;
         } catch (Exception ex) {
             BossUtils.logger().error("Cannot load boss loot table: " + ex.getMessage());
-            catalog = new LootCatalog();
+            return false;
         }
     }
 
-    private void validateCatalog() {
+    private void validateCatalog(LootCatalog catalog) {
         int valid = 0;
         for (var table : catalog.groups.entrySet()) {
             List<LootEntry> entries = table.getValue();
@@ -80,7 +82,28 @@ public final class BossLootHandler {
     }
 
     List<LootDrop> rollDeath(BossGroup group, long npcId) {
-        return reportRolls(catalog.rollDeath(group, npcId, random));
+        return reportRolls((group.loot.catalog == null ? catalog : group.loot.catalog).rollDeath(group, npcId, random));
+    }
+
+    LootCatalog currentCatalog() { return catalog; }
+
+    void restoreCatalog(LootCatalog previous) { catalog = previous; }
+
+    LootCatalog snapshot(BossGroup group) {
+        LootCatalog copy = new LootCatalog();
+        List<String> keys = new ArrayList<>();
+        if (group.loot.rules == null) {
+            keys.add(group.lootKey);
+            keys.add("default");
+        } else {
+            if (group.loot.rules.bossTable() != null) keys.add(group.loot.rules.bossTable());
+            if (group.loot.rules.followerTable() != null) keys.add(group.loot.rules.followerTable());
+        }
+        for (String key : keys) {
+            List<LootEntry> entries = catalog.groups.get(key);
+            if (entries != null) copy.groups.put(key, new ArrayList<>(entries));
+        }
+        return copy;
     }
 
     static int bossRollCount(int level, int participants) {
@@ -177,6 +200,11 @@ public final class BossLootHandler {
 
     public void createLootSack(Vector3f position, String bossName, String groupType, int level,
             int participatingPlayers) {
+        createLootSack(position, bossName, groupType, level, participatingPlayers, null);
+    }
+
+    void createLootSack(Vector3f position, String bossName, String groupType, int level,
+            int participatingPlayers, LootCatalog snapshot) {
         var definition = lootObjectDefinition();
         if (definition == null) {
             BossUtils.logger().error("No loot sack object definition found.");
@@ -191,7 +219,7 @@ public final class BossLootHandler {
         debug.debugAdmins("tc.bosses.debug.loot.sack.created", "PH_BOSS", bossName);
         int guaranteedDrops = bossRollCount(level, participatingPlayers);
         lootSacks.put(sack.getGlobalID(), storage.getID());
-        pendingLootSacks.put(sack.getGlobalID(), new PendingLootSack(bossName, reportRolls(catalog.roll(groupType, level, guaranteedDrops, true, true, random))));
+        pendingLootSacks.put(sack.getGlobalID(), new PendingLootSack(bossName, reportRolls((snapshot == null ? catalog : snapshot).roll(groupType, level, guaranteedDrops, true, true, random))));
     }
 
     public void openLootSack(PlayerObjectInteractionEvent event) {
@@ -263,8 +291,8 @@ public final class BossLootHandler {
         int minStack;
         int maxStack;
         int minSpawnLevel = 1;
-        transient short itemId;
-        transient int stackLimit;
+        short itemId;
+        int stackLimit;
 
         int rollStack(RandomGenerator random) {
             int min = Math.clamp(minStack, 1, stackLimit);

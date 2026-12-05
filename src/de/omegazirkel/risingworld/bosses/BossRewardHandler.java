@@ -81,7 +81,7 @@ public final class BossRewardHandler {
                 "tc.bosses.announce.defeat", "PH_PLAYER", group.killerDbId > 0 ? group.killerName : "-", "PH_BOSS", group.name);
         if (group.loot.rules == null)
             loot.createLootSack(position, group.name, group.lootKey, group.level,
-                    Math.max(1, group.damage.size()));
+                    Math.max(1, group.damage.size()), group.loot.catalog);
         long total = group.damage.values().stream().mapToLong(Long::longValue).sum();
         if (settings.get().wallet && total > 0 && wallet.isAvailable())
             for (var entry : group.damage.entrySet()) {

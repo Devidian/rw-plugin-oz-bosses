@@ -2,7 +2,12 @@
 
 <https://www.conventionalcommits.org/en/v1.0.0/>
 
-## Unreleased
+## [0.9.0] - 2026-12-05 | Manager editor and names
+
+- Add opt-in Manager editing of boss and loot groups with revision checks and reference protection.
+- Add revision-aware name-group editing, protect implicit and explicit references, and snapshot names for followers that spawn later.
+- Expose the Manager editor toggle in the in-game Bosses administrator settings.
+- Snapshot encounter configuration and relevant loot tables, and add bounded water spawning for compatible aquatic NPCs.
 
 ## [0.8.0] - 2026-12-03 | Enemy loot and sector controls
 
@@ -157,3 +162,6 @@
 - change: expand dummy clothing variation and equip a random compatible hat with 25 percent probability.
 
 ## Unreleased
+
+- Add opt-in Manager editing of boss and loot groups with revision checks and reference protection.
+- Snapshot encounter configuration and relevant loot tables, and add bounded water spawning for compatible aquatic NPCs.

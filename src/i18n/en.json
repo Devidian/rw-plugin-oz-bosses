@@ -322,8 +322,14 @@
         "label": "Examples"
       },
       "integrations": {
-        "desc": "Optional Wallet integration.",
+        "desc": "Optional Wallet and Rising World Manager integration.",
         "label": "Integrations"
+      },
+      "manager": {
+        "remoteconfiguration": {
+          "desc": "Allows verified server administrators to edit boss and loot groups in Rising World Manager.",
+          "label": "Enable the Bosses editor in Manager"
+        }
       },
       "informant": {
         "baseprice": {"desc": "Coin price for each live member of a boss group.", "label": "Headhunter price per group member"},

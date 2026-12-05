@@ -11,6 +11,9 @@ import net.risingworld.api.utils.Vector3f;
 /** Per-encounter loot rules and outstanding rolls, stored in the group snapshot. */
 final class BossGroupLoot {
     Rules rules;
+    BossGroupCatalog.SpawnDefinition definition;
+    BossLootHandler.LootCatalog catalog;
+    BossNameCatalog names;
     final Map<Long, List<LootDrop>> pending = new LinkedHashMap<>();
     Vector3f position;
     transient int scheduledDeliveries;

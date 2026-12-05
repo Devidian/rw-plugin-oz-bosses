@@ -1,5 +1,7 @@
 # OZ Bosses plan
 
+- [ ] Complete [Manager boss editor and water-spawning integration](docs/active/manager-boss-editor.md), including Development acceptance of name groups and encounter name snapshots.
+
 - [x] Complete [per-enemy loot acceptance](docs/active/2026-12-03-enemy-loot.md) on Development.
 
 - [ ] Validate the next-300926 change on Development with a controlled player check.

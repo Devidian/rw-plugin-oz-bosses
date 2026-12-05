@@ -20,6 +20,18 @@ The separate Remove Groups action asks for confirmation before removing the acti
 On first start, the plugin copies each one to its editable runtime counterpart: `names.json`, `groups.json`, and
 `loot.json`.
 
+### Manager configuration and spawn environments
+
+In the in-game Bosses administrator settings, open **Integrations** and turn on **Enable the Bosses editor in Manager** to enable the editor with a compatible OZ Tools connector. This setting maps to `manager.remoteConfiguration` in the world settings and defaults to `false`. The Manager authorizes each request against the selected server. Bosses checks the local setting for every request. Boss, loot and name groups share a revision across `groups.json`, `loot.json` and `names.json`; the optional `groupNames` object in `loot.json` stores loot display names while table keys remain stable. Removing a group through the Manager adds `disableTypesFallback: true` to `groups.json`, preventing the legacy `boss.types` fallback from respawning a removed group. Existing empty group configurations retain the legacy fallback until this marker is set. Local edits change the revision and require a Bosses settings reload before further Manager writes. Concurrent or timed-out edits require a fresh read.
+
+With the name-group capability, Manager edits the existing male, female and neutral boss and follower lists in `names.json`. Set `nameType` on a boss group to select a group explicitly, or leave it empty to retain automatic matching and the `dummy` fallback. A name group in use by either path cannot be deleted. New encounters use the updated names. Active encounters keep the original name lists for later followers, including after reload. Older encounter records acquire a name snapshot during recovery.
+
+Boss weapon and outfit identifiers are validated against the native item and clothing definitions. Omit a field to retain inherited equipment. An empty list disables that equipment override, and an empty outfit is an alternative that removes all clothes.
+
+Groups can set `spawnEnvironment` to `LAND` or `WATER`. Missing values use `LAND`. Water spawning uses loaded chunk surface levels and NPC swimming metadata to find sufficiently deep water for every member, with bounded placement attempts. An encounter is deferred when its initial followers cannot be placed. Water placement and the available game definition metadata require in-game validation for each NPC type.
+
+Active encounters retain a persisted snapshot of their group and relevant loot tables. Groups created before snapshots were introduced are captured during rehydration where their original definition can be resolved. If an active legacy group cannot be captured, configuration reload and remote mutations wait until it has finished.
+
 Each entry in `loot.json` has an item definition name, a relative `weight`, and `minStack`/`maxStack`. `groups.json`
 maps a stable group `key` to its administrator-facing `name`, boss `npc`, name catalogue, and loot table. The `name`
 is shown in the administrator spawn dropdown. Existing definitions without a `name` remain valid and use the boss NPC
@@ -90,7 +102,7 @@ To opt in for a group, add `bossLootTable` and/or `followerLootTable` to that gr
 `groups.json` and add or merge the referenced tables under `groups` in the editable `loot.json`.
 Once either role has a table, the group uses per-death loot. An omitted or unknown role table produces no loot
 for that role. The old `lootTable` is used only in legacy mode. Reload the Bosses settings, then spawn a new
-group. Active groups retain the role table keys and follower settings captured at spawn. Loot entries are
+group. Active groups retain the role tables and follower settings captured at spawn. Loot entries are
 read from the current loot catalogue when the enemy dies. Fresh installs already have examples for both roles.
 
 Example group in `groups.json`:
@@ -290,7 +302,7 @@ package; ZIP assembly also excludes stale legacy settings and translations.
 
 ## OZ Events integration
 
-Event reports use the optional OZ Events provider. Install OZ Tools 0.31.0 or later before installing this plugin.
+Event reports use the optional OZ Events provider. Install OZ Tools 0.32.0 or later before installing this plugin.
 Gameplay continues when OZ Events is absent. Existing Discord event channel and thread
 settings no longer route these reports. Configure the event language, retention and
 optional Discord forwarding in OZ Events. Forwarding is disabled by default and

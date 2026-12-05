@@ -45,7 +45,7 @@ public class BossSectorAdminTest {
         finished.finished = true;
         var elsewhere = new BossGroup(2, new BossSector("3,4", 3, 4), "Elsewhere");
         var spawn = new BossSpawnHandler(null, Map.of(1, finished, 2, elsewhere), Map.of(), Map.of(), Map.of(),
-                PluginSettings::new, null, null, null, null, null);
+                PluginSettings::new, null, null, null, null, null, null);
 
         assertFalse(spawn.levelUpRandomGroup(sector));
         assertEquals(10_000, sector.threat);

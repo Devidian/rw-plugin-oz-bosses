@@ -55,9 +55,13 @@ public final class BossUtils {
     }
 
     public static String enemyKey(Npc npc, BossGroupCatalog groups) {
-        if (npc == null || npc.getDefinition() == null)
+        return enemyKey(npc == null ? null : npc.getDefinition(), groups);
+    }
+
+    static String enemyKey(net.risingworld.api.definitions.Npcs.NpcDefinition npc, BossGroupCatalog groups) {
+        if (npc == null)
             return "default";
-        String name = npc.getDefinition().name == null ? "" : npc.getDefinition().name.toLowerCase(Locale.ROOT);
+        String name = npc.name == null ? "" : npc.name.toLowerCase(Locale.ROOT);
         String configured = groups.nameType(npc);
         if (configured != null)
             return configured;
@@ -73,7 +77,7 @@ public final class BossUtils {
             return "wolf";
         if (name.contains("boar") || name.contains("keiler") || name.contains("schwein"))
             return "wildboar";
-        return npc.getDefinition().type == net.risingworld.api.definitions.Npcs.Type.Animal ? "animal" : "dummy";
+        return npc.type == net.risingworld.api.definitions.Npcs.Type.Animal ? "animal" : "dummy";
     }
 
     public static String genderKey(Npc npc) {

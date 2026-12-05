@@ -27,13 +27,13 @@ public final class BossGroupRehydrationHandler {
         this.names = names;
     }
 
-    public void rehydrate() {
+    public boolean rehydrate() {
         Map<Integer, BossGroup> restored;
         try {
             restored = persistence.load(sectors);
         } catch (IllegalStateException ex) {
             BossUtils.logger().error("Boss group rehydration stopped: " + ex.getMessage());
-            return;
+            return false;
         }
         npcGroups.clear(); activeGroups.clear();
         for (BossSector sector : sectors.values()) sector.active = 0;
@@ -58,9 +58,10 @@ public final class BossGroupRehydrationHandler {
             }
             group.sector.active++;
         }
-        persistence.save();
+        if (!persistence.save()) return false;
         long count = restored.values().stream().filter(group -> !group.members.isEmpty()).count();
         BossUtils.logger().info("Restored " + count + " active boss groups.");
+        return true;
     }
 
     private Map<Integer, BossGroup> restorePersistentGroups() {

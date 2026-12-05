@@ -32,6 +32,7 @@ public final class BossSpawnHandler {
     private final Map<Integer, BossScore> scores;
     private final Supplier<PluginSettings> settings;
     private final BossGroupCatalog groups;
+    private final BossLootHandler lootHandler;
     private final BossNameCatalog names;
     private final BossGroupPersistence persistence;
     private final BossStateRepository stateRepository;
@@ -40,7 +41,7 @@ public final class BossSpawnHandler {
 
     public BossSpawnHandler(Plugin plugin, Map<Integer, BossGroup> activeGroups, Map<Long, BossGroup> npcGroups,
             Map<String, BossSector> sectors, Map<Integer, BossScore> scores, Supplier<PluginSettings> settings,
-            BossGroupCatalog groups,
+            BossGroupCatalog groups, BossLootHandler lootHandler,
             BossNameCatalog names, BossGroupPersistence persistence, BossStateRepository stateRepository,
             BossAnnouncementHandler announcements) {
         this.plugin = plugin;
@@ -50,6 +51,7 @@ public final class BossSpawnHandler {
         this.scores = scores;
         this.settings = settings;
         this.groups = groups;
+        this.lootHandler = lootHandler;
         this.names = names;
         this.persistence = persistence;
         this.stateRepository = stateRepository;
@@ -104,21 +106,22 @@ public final class BossSpawnHandler {
         Vector3f center = null;
         Npc boss = null;
         for (int attempt = 0; attempt < 16 && boss == null; attempt++) {
-            center = spawnCenter(at, minSpawnDistance);
+            center = spawnCenter(at, minSpawnDistance, definition);
             if (center != null && !settings.get().allowSpawnInAreas && isInsideArea(center)) center = null;
             if (center != null)
                 boss = npc(type, center, id, "Boss", bossHealth, definition);
         }
         if (boss == null || center == null) {
-            BossUtils.logger().warn("No dry boss spawn location found for sector " + sector.key);
+            BossUtils.logger().warn("No suitable boss spawn location found for sector " + sector.key);
             return;
         }
         activeGroups.put(id, group);
-        group.typeKey = text(definition.nameType(), BossUtils.enemyKey(boss, groups));
+        group.typeKey = nameType(definition, boss.getDefinition());
         group.lootKey = text(definition.lootTable(), group.typeKey);
         group.loot.rules = definition.lootRules();
+        captureSnapshot(group, definition);
         group.genderKey = BossUtils.genderKey(boss);
-        group.name = names.boss(group.typeKey, group.genderKey);
+        group.name = group.loot.names.boss(group.typeKey, group.genderKey);
         group.memberNames.add(group.name);
         boss.setName(group.name);
         Npc spawnedBoss = boss;
@@ -128,11 +131,44 @@ public final class BossSpawnHandler {
         npcGroups.put(group.boss, group);
         int followers = settings.get().initialFollowers
                 + (int) Math.floor(Server.getAllPlayers().length * settings.get().followersPerOnlinePlayer);
-        for (int i = 0; i < followers; i++)
-            addFollower(group, type, center);
+        for (int i = 0; i < followers; i++) {
+            boolean spawned = addFollowerIfPossible(group, type, center);
+            if (!spawned && "WATER".equals(definition.spawnEnvironment())) {
+                for (long member : group.members) {
+                    npcGroups.remove(member);
+                    Npc created = World.getNpc(member);
+                    if (created != null) created.delete();
+                }
+                activeGroups.remove(id);
+                BossUtils.logger().warn("No suitable water location found for all followers in sector " + sector.key);
+                return;
+            }
+        }
         sector.active++;
         persistence.save();
         announcements.announce("tc.bosses.announce.spawn", "PH_BOSS", group.name, "PH_SECTOR", sector.key);
+    }
+
+    void captureSnapshot(BossGroup group, SpawnDefinition definition) {
+        if (group.loot.names == null) group.loot.names = names.snapshot(group.typeKey);
+        if (group.loot.catalog == null) group.loot.catalog = lootHandler.snapshot(group);
+        if (group.loot.definition != null || definition == null) return;
+        group.loot.definition = new SpawnDefinition(definition.key(), definition.displayName(),
+                definition.bossNpcType(), definition.followerNpcType(), definition.weight(), definition.nameType(),
+                definition.lootTable(), value(definition.bossBaseHealth(), settings.get().baseHealth, 1),
+                value(definition.bossHealthPerLevel(), settings.get().healthPerLevel, 0),
+                value(definition.followerBaseHealth(), settings.get().followerHealth, 1),
+                value(definition.followerHealthPerLevel(), settings.get().healthPerLevel, 0), definition.minSpawnDistance(),
+                definition.outfits(), definition.weapons(), definition.lootRules(), definition.spawnEnvironment());
+    }
+
+    boolean captureActiveSnapshots() {
+        boolean complete = true;
+        for (BossGroup group : activeGroups.values()) {
+            captureSnapshot(group, groups.spawnDefinition(group.definitionKey));
+            if (!group.finished && group.loot.definition == null) complete = false;
+        }
+        return complete;
     }
 
     public void levelUp(BossGroup group, Npc followerReference) {
@@ -165,23 +201,34 @@ public final class BossSpawnHandler {
     }
 
     public void addFollower(BossGroup group, short type, Vector3f at) {
-        SpawnDefinition definition = groups.spawnDefinition(group.definitionKey);
+        addFollowerIfPossible(group, type, at);
+    }
+
+    private boolean addFollowerIfPossible(BossGroup group, short type, Vector3f at) {
+        SpawnDefinition definition = group.loot.definition == null
+                ? groups.spawnDefinition(group.definitionKey) : group.loot.definition;
         short followerType = definition == null ? type : definition.followerNpcType();
         int baseHealth = value(definition == null ? null : definition.followerBaseHealth(),
                 settings.get().followerHealth, 1);
         int healthPerLevel = healthPerLevel(group, false);
-        Npc npc = npc(followerType, at, group.id, "Follower",
-                scaledHealth(baseHealth, healthPerLevel, group.level), definition);
-        if (npc == null) return;
-        String name = uniqueFollowerName(group, names.followers(group.typeKey, BossUtils.genderKey(npc)));
+        Npc npc = null;
+        int attempts = definition != null && "WATER".equals(definition.spawnEnvironment()) ? 16 : 1;
+        for (int attempt = 0; attempt < attempts && npc == null; attempt++)
+            npc = npc(followerType, at, group.id, "Follower",
+                    scaledHealth(baseHealth, healthPerLevel, group.level), definition);
+        if (npc == null) return false;
+        String name = uniqueFollowerName(group, group.loot.names.followers(group.typeKey, BossUtils.genderKey(npc)));
         npc.setName(name);
-        plugin.executeDelayed(0.2f, () -> { if (!npc.isDead()) npc.setName(name); });
+        Npc follower = npc;
+        plugin.executeDelayed(0.2f, () -> { if (!follower.isDead()) follower.setName(name); });
         group.members.add(npc.getGlobalID());
         npcGroups.put(npc.getGlobalID(), group);
+        return true;
     }
 
     public int healthPerLevel(BossGroup group, boolean boss) {
-        SpawnDefinition definition = groups.spawnDefinition(group.definitionKey);
+        SpawnDefinition definition = group.loot.definition == null
+                ? groups.spawnDefinition(group.definitionKey) : group.loot.definition;
         Integer override = definition == null ? null
                 : boss ? definition.bossHealthPerLevel() : definition.followerHealthPerLevel();
         return value(override, settings.get().healthPerLevel, 0);
@@ -207,11 +254,24 @@ public final class BossSpawnHandler {
         float angle = random.nextFloat() * (float) Math.PI * 2, distance = 8 + random.nextFloat() * 12;
         var definition = Definitions.getNpcDefinition(type);
         int variation = definition == null ? 0 : random.nextInt(Math.max(1, definition.variations));
-        Npc npc = World.spawnNpc(type, variation,
-                new Vector3f(at.x + (float) Math.cos(angle) * distance, at.y + 1,
-                        at.z + (float) Math.sin(angle) * distance), new Quaternion());
+        boolean water = appearance != null && "WATER".equals(appearance.spawnEnvironment());
+        Vector3f position = new Vector3f(at.x + (float) Math.cos(angle) * distance, at.y + 1,
+                at.z + (float) Math.sin(angle) * distance);
+        if (water) {
+            position = waterPosition(position, type);
+            if (position == null || !BossUtils.sectorPosition(position).equals(BossUtils.sectorPosition(at))
+                    || (!settings.get().allowSpawnInAreas && isInsideArea(position))) return null;
+            if ("Boss".equals(name)) {
+                int minimum = value(appearance.minSpawnDistance(), settings.get().minSpawnDistance, 0);
+                for (Player player : Server.getAllPlayers())
+                    if (player.getPosition().distance(position) < minimum) return null;
+            }
+        }
+        Npc npc = World.spawnNpc(type, variation, position, new Quaternion());
         if (npc == null) return null;
-        if (npc.isInWater() || npc.isUnderwater()) { npc.delete(); return null; }
+        if (water ? !(npc.isInWater() || npc.isUnderwater()) : (npc.isInWater() || npc.isUnderwater())) {
+            npc.delete(); return null;
+        }
         npc.setGroupID(groupId); npc.setName(name); npc.setBehaviour(Behaviour.Aggressive);
         npc.setAttackReaction(AttackReaction.Attack); npc.setAlerted(true); npc.setHealth(health);
         plugin.executeDelayed(0.1f, () -> {
@@ -264,7 +324,7 @@ public final class BossSpawnHandler {
         return base + " " + number;
     }
 
-    private Vector3f spawnCenter(Vector3f reference, int minSpawnDistance) {
+    private Vector3f spawnCenter(Vector3f reference, int minSpawnDistance, SpawnDefinition definition) {
         float requiredDistance = minSpawnDistance + 24f;
         for (int attempt = 0; attempt < 16; attempt++) {
             float angle = random.nextFloat() * (float) Math.PI * 2f;
@@ -273,15 +333,36 @@ public final class BossSpawnHandler {
             Vector3f candidate = new Vector3f(reference.x + (float) Math.cos(angle) * distance, reference.y,
                     reference.z + (float) Math.sin(angle) * distance);
             if (!BossUtils.sectorPosition(candidate).equals(BossUtils.sectorPosition(reference))) continue;
-            float ground = groundLevel(candidate);
-            if (Float.isNaN(ground) || isWaterAt(candidate, ground)) continue;
-            candidate.y = ground + 1f;
+            if ("WATER".equals(definition.spawnEnvironment())) {
+                candidate = waterPosition(candidate, definition.bossNpcType());
+                if (candidate == null) continue;
+            } else {
+                float ground = groundLevel(candidate);
+                if (Float.isNaN(ground) || isWaterAt(candidate, ground)) continue;
+                candidate.y = ground + 1f;
+            }
             boolean clear = true;
             for (Player player : Server.getAllPlayers())
                 if (player.getPosition().distance(candidate) < requiredDistance) { clear = false; break; }
             if (clear) return candidate;
         }
         return null;
+    }
+
+    private Vector3f waterPosition(Vector3f position, short npcType) {
+        var npc = Definitions.getNpcDefinition(npcType);
+        if (npc == null || (!npc.canswim && npc.locomotion != net.risingworld.api.definitions.Npcs.Locomotion.UnderwaterSwim
+                && npc.locomotion != net.risingworld.api.definitions.Npcs.Locomotion.UnderwaterHover)) return null;
+        Chunk chunk = World.getChunk(Math.floorDiv((int) Math.floor(position.x), Chunk.SIZE_X),
+                Math.floorDiv((int) Math.floor(position.z), Chunk.SIZE_Z));
+        if (chunk == null || !chunk.isValid() || !chunk.containsWater()) return null;
+        int x = Math.floorMod((int) Math.floor(position.x), Chunk.SIZE_X);
+        int z = Math.floorMod((int) Math.floor(position.z), Chunk.SIZE_Z);
+        float ground = chunk.getLODSurfaceLevel(x, z, false);
+        float surface = chunk.getLODSurfaceLevel(x, z, true);
+        float clearance = Math.max(2f, Math.max(npc.eyeheight, npc.spherecastradius * 2f));
+        if (!Float.isFinite(ground) || !Float.isFinite(surface) || surface - ground < clearance * 2f) return null;
+        return new Vector3f(position.x, ground + (surface - ground) / 2f, position.z);
     }
 
     private float groundLevel(Vector3f position) {
@@ -316,15 +397,19 @@ public final class BossSpawnHandler {
                         Math.min(reference.z - minZ, minZ + sectorSizeZ - reference.z)) - 24f);
     }
 
-    private List<SpawnDefinition> configuredSpawnDefinitions() {
+    String nameType(SpawnDefinition definition, net.risingworld.api.definitions.Npcs.NpcDefinition npc) {
+        return text(definition.nameType(), BossUtils.enemyKey(npc, groups));
+    }
+
+    List<SpawnDefinition> configuredSpawnDefinitions() {
         List<SpawnDefinition> definitions = groups.spawnDefinitions();
-        if (!definitions.isEmpty())
+        if (!definitions.isEmpty() || !groups.useTypesFallback())
             return definitions;
         return settings.get().types.stream().map(type -> {
             var npc = Definitions.getNpcDefinition(type);
             String name = npc == null ? Short.toString(type) : npc.name;
             return new SpawnDefinition(Short.toString(type), name, type, type, 1, null, null, null, null, null, null,
-                    null, null, null, null);
+                    null, null, null, null, "LAND");
         }).toList();
     }
 

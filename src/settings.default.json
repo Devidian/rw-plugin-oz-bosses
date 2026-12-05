@@ -40,5 +40,8 @@
   "wallet": {
     "bountyPercent": "50.0",
     "enabled": "true"
+  },
+  "manager": {
+    "remoteConfiguration": "false"
   }
 }
