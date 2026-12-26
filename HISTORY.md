@@ -2,6 +2,12 @@
 
 <https://www.conventionalcommits.org/en/v1.0.0/>
 
+## Unreleased
+
+## [0.10.0] - 2026-12-26
+
+- Add Wallet currency selection for informant fees and boss bounties, including global settings and group overrides.
+
 ## [0.9.0] - 2026-12-05 | Manager editor and names
 
 - Add opt-in Manager editing of boss and loot groups with revision checks and reference protection.
@@ -160,8 +166,3 @@
 - feat: add the configurable per-member Informant intelligence price with Wallet charge/refund handling.
 - fix: release the modal UI correctly after accepting or declining an Informant offer.
 - change: expand dummy clothing variation and equip a random compatible hat with 25 percent probability.
-
-## Unreleased
-
-- Add opt-in Manager editing of boss and loot groups with revision checks and reference protection.
-- Snapshot encounter configuration and relevant loot tables, and add bounded water spawning for compatible aquatic NPCs.

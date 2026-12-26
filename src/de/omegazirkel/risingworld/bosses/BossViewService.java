@@ -2,7 +2,6 @@ package de.omegazirkel.risingworld.bosses;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.function.Supplier;
 
 import de.omegazirkel.risingworld.tools.I18n;
 import net.risingworld.api.definitions.Definitions;
@@ -15,12 +14,12 @@ public final class BossViewService {
     private final BossGroupAdminHandler admin;
     private final BossSpawnHandler spawn;
     private final BossGroupCatalog groups;
-    private final Supplier<PluginSettings> settings;
+    private final BossSettingsManager settings;
     private final I18n i18n;
     private final BossInformantService informants;
 
     public BossViewService(BossState state, BossStateRepository repository, BossGroupAdminHandler admin, BossSpawnHandler spawn,
-            BossGroupCatalog groups, Supplier<PluginSettings> settings, I18n i18n, BossInformantService informants) {
+            BossGroupCatalog groups, BossSettingsManager settings, I18n i18n, BossInformantService informants) {
         this.state = state;
         this.repository = repository;
         this.admin = admin;
@@ -40,7 +39,7 @@ public final class BossViewService {
     }
 
     public List<SectorRow> threatLevels() {
-        return state.threatLevels(settings.get());
+        return state.threatLevels(settings.current());
     }
 
     public boolean spawnInSector(Player player, String key, String requestedType) {
@@ -81,7 +80,7 @@ public final class BossViewService {
         BossSector sector = adminSector(player, key);
         if (sector == null)
             return false;
-        BossThreatService.addThreat(sector, settings.get().threshold);
+        BossThreatService.addThreat(sector, settings.current().threshold);
         persistSector(sector);
         return true;
     }
@@ -114,6 +113,13 @@ public final class BossViewService {
         return admin.delete(npcId, wholeGroup);
     }
 
+    public String bountyCurrency() { return settings.current().bountyCurrency; }
+    public boolean selectBountyCurrency(Player player, Runnable refresh) {
+        return settings.selectBountyCurrency(player, refresh);
+    }
+    public boolean selectInformantCurrency(Player player, BossInformantService.AdminRow informant, Runnable refresh) {
+        return informants.selectCurrency(player, informant, refresh);
+    }
     public List<BossInformantService.AdminRow> informants() { return informants.adminRows(); }
 
     public boolean renameInformant(long npcId, String name) { return informants.rename(npcId, name); }
@@ -126,7 +132,7 @@ public final class BossViewService {
             return configuredGroups.stream()
                     .map(group -> new SpawnType(group.key(), group.displayName()))
                     .toList();
-        return settings.get().types.stream().map(id -> {
+        return settings.current().types.stream().map(id -> {
             var definition = Definitions.getNpcDefinition(id);
             return new SpawnType(Short.toString(id), definition == null ? Short.toString(id) : definition.name);
         }).toList();

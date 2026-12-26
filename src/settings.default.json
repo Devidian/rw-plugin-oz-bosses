@@ -39,6 +39,7 @@
   },
   "wallet": {
     "bountyPercent": "50.0",
+    "bountyCurrency": "",
     "enabled": "true"
   },
   "manager": {

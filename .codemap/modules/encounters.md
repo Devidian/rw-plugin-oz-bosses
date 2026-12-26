@@ -17,6 +17,8 @@ Encounter spawning, combat and reward handling. BossRuntime wires handlers. The 
 - [`BossLootHandlerTest`](../../src-test/de/omegazirkel/risingworld/bosses/BossLootHandlerTest.java) covers both kill orders, chance, level thresholds, quantity and partial storage results.
 - [`BossThreatService`](../../src/de/omegazirkel/risingworld/bosses/BossThreatService.java)
 - [`BossCombatHandlerTest`](../../src-test/de/omegazirkel/risingworld/bosses/BossCombatHandlerTest.java)
-- [`WalletBridge`](../../src/de/omegazirkel/risingworld/bosses/WalletBridge.java) preserves the local bounty API and delegates optional lookup to OZ Tools. [`WalletBridgeTest`](../../src-test/de/omegazirkel/risingworld/bosses/WalletBridgeTest.java) covers missing and replaced providers.
+- [`WalletBridge`](../../src/de/omegazirkel/risingworld/bosses/WalletBridge.java) resolves the configured bounty currency with OZ Tools and pays in that code. [`WalletBridgeTest`](../../src-test/de/omegazirkel/risingworld/bosses/WalletBridgeTest.java) covers missing and replaced providers.
 
 See the [repository index](../README.md) for lifecycle, build and cross-repository dependencies.
+
+[BossGroupCatalog](../../src/de/omegazirkel/risingworld/bosses/BossGroupCatalog.java) applies the optional group bountyCurrency before the global integration setting. [Bounty tests](../../src-test/de/omegazirkel/risingworld/bosses/BossBountyCurrencyTest.java) distinguish inheritance, dynamic default and explicit assignment.

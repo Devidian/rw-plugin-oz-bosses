@@ -73,9 +73,9 @@ public final class BossRuntime {
                 stateRepository, announcements);
         remoteConfiguration = new BossRemoteConfiguration(plugin, settings::current, groups, lootHandler, names, spawn, groupPersistence);
         BossRewardHandler rewards = new BossRewardHandler(state.activeGroups(), new WalletBridge(plugin),
-                lootHandler, settings::current, announcements, groupPersistence, i18n);
+                lootHandler, settings::current, announcements, groupPersistence, i18n, groups);
         informants = new BossInformantService(plugin, state, settings::current, informantRepository, i18n);
-        BossViewService view = new BossViewService(state, stateRepository, groupAdmin, spawn, groups, settings::current, i18n, informants);
+        BossViewService view = new BossViewService(state, stateRepository, groupAdmin, spawn, groups, settings, i18n, informants);
         BossOverlayController overlays = new BossOverlayController(view);
         BossPluginGUI gui = new BossPluginGUI(plugin, overlays, informants);
 

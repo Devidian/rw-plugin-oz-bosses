@@ -81,6 +81,10 @@ public final class BossOverlay extends BasePluginOverlayWithTabs {
         Dropdown typeDropdown = new Dropdown(types, selectedSpawnType, selected -> selectedSpawnType = selected == null ? "" : selected);
         typeDropdown.setPosition(150, 8, false); typeDropdown.setSize(190, 30, false); body.addChild(typeDropdown);
     }
+    private String currencyLabel(String code) {
+        return code.isBlank() ? t().get("tc.bosses.currency.default", uiPlayer) : code;
+    }
+
     private void npcTable() {
         TableScrollView table = new TableScrollView(Arrays.asList(t().get("tc.bosses.ui.th.npc.name", uiPlayer), t().get("tc.bosses.ui.th.npc.type", uiPlayer), t().get("tc.bosses.ui.th.npc.group", uiPlayer), t().get("tc.bosses.ui.th.npc.health", uiPlayer), t().get("tc.bosses.ui.th.action", uiPlayer)), Arrays.asList(29f, 18f, 14f, 12f, 27f));
         table.setScrollBodyHeight(TABLE_HEIGHT);
@@ -90,11 +94,23 @@ public final class BossOverlay extends BasePluginOverlayWithTabs {
         body.addChild(table);
     }
     private void informantTable() {
+        AdvancedButton bounty = AdvancedButtonFactory.defaultButton(
+                t().get("tc.bosses.currency.bounty", uiPlayer) + " · " + currencyLabel(view.bountyCurrency()),
+                event -> {
+                    if (!view.selectBountyCurrency(uiPlayer, this::rebuild))
+                        uiPlayer.sendTextMessage(t().get("tc.bosses.currency.unavailable", uiPlayer));
+                });
+        bounty.setPivot(Pivot.UpperLeft);
+        bounty.setPosition(0, 0, false);
+        bounty.setSize(360, 32, false);
+        body.addChild(bounty);
         TableScrollView table = new TableScrollView(Arrays.asList(t().get("tc.bosses.ui.th.informant.name", uiPlayer), t().get("tc.bosses.ui.th.informant.sector", uiPlayer), t().get("tc.bosses.ui.th.informant.balance", uiPlayer), t().get("tc.bosses.ui.th.action", uiPlayer)), Arrays.asList(34f, 20f, 20f, 26f));
         table.setScrollBodyHeight(TABLE_HEIGHT);
+        table.setPosition(0, 40, false);
+        table.setScrollBodyHeight(TABLE_HEIGHT - 40);
         List<BossInformantService.AdminRow> informants = view.informants();
         if (informants.isEmpty()) table.addRow(textRow(t().get("tc.bosses.ui.no.informants", uiPlayer), 100));
-        else for (BossInformantService.AdminRow informant : informants) table.addRow(new TableRow(Arrays.asList(cell(informant.name(), 34), cell(informant.sector(), 20), cell(informant.balance(), 20), informantActionCell(informant))));
+        else for (BossInformantService.AdminRow informant : informants) table.addRow(new TableRow(Arrays.asList(cell(informant.name(), 34), cell(informant.sector(), 20), cell(informant.currency() == null ? "–" : informant.balance() + " " + informant.currency(), 20), informantActionCell(informant))));
         body.addChild(table);
     }
     private TableRow textRow(String text, float width) { return new TableRow(Arrays.asList(cell(text, width))); }
@@ -168,6 +184,17 @@ public final class BossOverlay extends BasePluginOverlayWithTabs {
         UITextField name = new UITextField(informant.name()); name.setPivot(Pivot.UpperLeft); name.setPosition(20, 62, false); name.setSize(290, 30, false); name.setMaxCharacters(120); dialog.addChild(name);
         AdvancedButton rename = AdvancedButtonFactory.defaultButton(t().get("tc.bosses.ui.informant.rename", uiPlayer), event -> name.getCurrentText(uiPlayer, value -> { if (view.renameInformant(informant.npcId(), value)) { removeChild(dialog); rebuild(); } else uiPlayer.sendTextMessage(t().get("tc.bosses.ui.informant.rename.failed", uiPlayer)); }));
         rename.setPivot(Pivot.UpperLeft); rename.setPosition(326, 62, false); rename.setSize(124, 30, false); dialog.addChild(rename);
+        AdvancedButton currency = AdvancedButtonFactory.defaultButton(
+                t().get("tc.bosses.currency.change", uiPlayer) + " · " + currencyLabel(informant.assignment()), event -> {
+                    if (!view.selectInformantCurrency(uiPlayer, informant, () -> {
+                        removeChild(dialog);
+                        rebuild();
+                    })) uiPlayer.sendTextMessage(t().get("tc.bosses.currency.unavailable", uiPlayer));
+                });
+        currency.setPivot(Pivot.UpperLeft);
+        currency.setPosition(20, 112, false);
+        currency.setSize(430, 32, false);
+        dialog.addChild(currency);
         AdvancedButton dissolve = AdvancedButtonFactory.danger(t().get("tc.bosses.ui.informant.dissolve", uiPlayer), event -> { if (view.dissolveInformant(informant.npcId())) { removeChild(dialog); rebuild(); } else uiPlayer.sendTextMessage(t().get("tc.bosses.ui.informant.dissolve.failed", uiPlayer)); });
         dissolve.setPivot(Pivot.UpperLeft); dissolve.setPosition(300, 190, false); dissolve.setSize(150, 32, false); dialog.addChild(dissolve);
         AdvancedButton cancel = AdvancedButtonFactory.cancel(t().get("tc.bosses.ui.cancel", uiPlayer), event -> removeChild(dialog)); cancel.setPivot(Pivot.UpperLeft); cancel.setPosition(20, 190, false); cancel.setSize(130, 32, false); dialog.addChild(cancel);

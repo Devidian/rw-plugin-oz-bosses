@@ -1,5 +1,6 @@
 # OZ Bosses plan
 
+- [ ] Verify informant fees, a failed delivery refund and global and group-specific bounty payments with separate currencies on Development.
 - [ ] Complete [Manager boss editor and water-spawning integration](docs/active/manager-boss-editor.md), including Development acceptance of name groups and encounter name snapshots.
 
 - [x] Complete [per-enemy loot acceptance](docs/active/2026-12-03-enemy-loot.md) on Development.

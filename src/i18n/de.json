@@ -35,8 +35,9 @@
         "level": "\u003ccolor\u003d#F0D060\u003ePH_BOSS in Sektor PH_SECTOR hat Level PH_LEVEL erreicht.\u003c/color\u003e",
         "spawn": "\u003ccolor\u003d#F0D060\u003ePH_BOSS wurde in Sektor PH_SECTOR gesichtet.\u003c/color\u003e"
       },
+      "currency": {"default":"Standardwährung","change":"Währung ändern","bounty":"Kopfgeldwährung","unavailable":"Wallet oder Währung nicht verfügbar."},
       "bounty": {
-        "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e Du hast PH_AMOUNT Münzen Boss-Kopfgeld erhalten."
+        "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e Du hast PH_AMOUNT Boss-Kopfgeld erhalten."
       },
       "informant": {
         "event": {"purchase": "Kopfgeldjäger-Informationen wurden gekauft."},
@@ -53,7 +54,7 @@
         "name": {"female": "Kopfgeldjäger-Informantin", "male": "Kopfgeldjäger-Informant"},
         "none": "Ich habe derzeit keine Informationen über aktive Bossgruppen in diesem Sektor.",
         "sightings": {"zero": "Ich habe in diesem Sektor keine Bossgruppen gesichtet.", "one": "Ich habe in diesem Sektor eine Bossgruppe gesichtet.", "many": "Ich habe in diesem Sektor PH_GROUPS Bossgruppen gesichtet."},
-        "offer": {"body": "Ich weiß, wo PH_BOSS (Level PH_LEVEL) und PH_COUNT Gruppenmitglied(er) zuletzt gesehen wurden. Die Information kostet PH_PRICE Münzen. Möchtest du sie kaufen?", "title": "Kopfgeldjäger-Information"},
+        "offer": {"body": "Ich weiß, wo PH_BOSS (Level PH_LEVEL) und PH_COUNT Gruppenmitglied(er) zuletzt gesehen wurden. Die Information kostet PH_PRICE. Möchtest du sie kaufen?", "title": "Kopfgeldjäger-Information"},
         "refund": {"pending": "Die Informationen konnten nicht zugestellt werden (Mail: PH_REASON); die automatische Rückerstattung benötigt Administratorhilfe.", "refunded": "Die Informationen konnten nicht zugestellt werden (Mail: PH_REASON); deine Zahlung wurde erstattet."},
         "wallet": {"unavailable": "Der Informationsverkauf ist nicht verfügbar, weil Wallet offline ist."}
       },
@@ -397,6 +398,11 @@
         }
       },
       "wallet": {
+        "bountycurrency": {
+          "desc": "Währung für Kopfgelder ohne eigene Boss-Zuordnung.",
+          "label": "Wallet-Belohnungswährung",
+          "option": {"_wallet_": "Standardwährung"}
+        },
         "bountypercent": {
           "desc": "Prozent des verursachten Spielerschadens als Münzen; Dezimalwerte sind erlaubt.",
           "label": "Wallet-Belohnung in Prozent"

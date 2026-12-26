@@ -12,6 +12,7 @@ Boss state persistence, rehydration, settings and inspection. Preserve editable 
 - [`BossGroupPersistenceTest`](../../src-test/de/omegazirkel/risingworld/bosses/BossGroupPersistenceTest.java) exercises write rollback, incomplete load and transaction ownership.
 - [`BossGroupRehydrationHandler`](../../src/de/omegazirkel/risingworld/bosses/BossGroupRehydrationHandler.java)
 - [`BossViewService`](../../src/de/omegazirkel/risingworld/bosses/BossViewService.java) checks administrator permissions for sector actions and persists threat changes on the selected sector.
+- [`BossInformantRepository`](../../src/de/omegazirkel/risingworld/bosses/BossInformantRepository.java) stores per-informant currency assignments. [`BossInformantService`](../../src/de/omegazirkel/risingworld/bosses/BossInformantService.java) revalidates the quoted price and currency before payment.
 - [`BossOverlay`](../../src/de/omegazirkel/risingworld/bosses/ui/BossOverlay.java)
 - [`PluginSettings`](../../src/de/omegazirkel/risingworld/bosses/PluginSettings.java)
 

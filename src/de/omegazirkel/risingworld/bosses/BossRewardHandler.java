@@ -13,6 +13,7 @@ import net.risingworld.api.utils.Vector3f;
 public final class BossRewardHandler {
     private final Map<Integer, BossGroup> activeGroups;
     private final WalletBridge wallet;
+    private final BossGroupCatalog groups;
     private final BossLootHandler loot;
     private final Supplier<PluginSettings> settings;
     private final BossAnnouncementHandler announcements;
@@ -21,7 +22,8 @@ public final class BossRewardHandler {
 
     public BossRewardHandler(Map<Integer, BossGroup> activeGroups, WalletBridge wallet, BossLootHandler loot,
             Supplier<PluginSettings> settings, BossAnnouncementHandler announcements,
-            BossGroupPersistence persistence, I18n i18n) {
+            BossGroupPersistence persistence, I18n i18n, BossGroupCatalog groups) {
+        this.groups = groups;
         this.activeGroups = activeGroups;
         this.wallet = wallet;
         this.loot = loot;
@@ -83,15 +85,17 @@ public final class BossRewardHandler {
             loot.createLootSack(position, group.name, group.lootKey, group.level,
                     Math.max(1, group.damage.size()), group.loot.catalog);
         long total = group.damage.values().stream().mapToLong(Long::longValue).sum();
-        if (settings.get().wallet && total > 0 && wallet.isAvailable())
+        String currency = settings.get().wallet && total > 0 && wallet.isAvailable()
+                ? wallet.resolveCurrency(groups.bountyCurrency(group.definitionKey, settings.get().bountyCurrency)) : null;
+        if (currency != null)
             for (var entry : group.damage.entrySet()) {
                 long bounty = Math.round(entry.getValue() * settings.get().bountyPercent / 100d);
-                if (bounty > 0 && wallet.depositDefault(entry.getKey(), bounty, "Boss bounty: " + group.name,
+                if (bounty > 0 && wallet.deposit(entry.getKey(), bounty, "Boss bounty: " + group.name, currency,
                         "oz-bosses").success()) {
                     Player player = Server.getPlayerByDbID(entry.getKey());
                     if (player != null)
                         player.sendTextMessage(BossUtils.message(i18n, "tc.bosses.bounty.received", player,
-                                "PH_AMOUNT", Long.toString(bounty)));
+                                "PH_AMOUNT", bounty + " " + currency));
                 }
             }
         closeLoot(group, position);

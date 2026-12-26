@@ -14,6 +14,15 @@ public final class WalletBridge {
         return delegate.isAvailable();
     }
 
+    String resolveCurrency(String code) {
+        return delegate.resolveCurrency(code);
+    }
+
+    Result deposit(int playerDbId, long amount, String reason, String currency, String source) {
+        if (currency == null || currency.isBlank()) return new Result(false);
+        return new Result(delegate.deposit(playerDbId, amount, reason, currency, source).success());
+    }
+
     public Result depositDefault(int playerDbId, long amount, String reason, String source) {
         return new Result(delegate.depositDefault(playerDbId, amount, reason, source).success());
     }

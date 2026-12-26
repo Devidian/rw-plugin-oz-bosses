@@ -40,6 +40,20 @@ public final class BossSettingsManager {
         current = PluginSettings.load(settings);
     }
 
+    boolean selectBountyCurrency(net.risingworld.api.objects.Player player, Runnable refresh) {
+        if (!player.isAdmin()) return false;
+        var wallet = new de.omegazirkel.risingworld.tools.bridge.WalletBridge(plugin);
+        return wallet.selectCurrency(player, current.bountyCurrency, true, code -> {
+            if (!player.isAdmin() || code == null || wallet.resolveCurrency(code) == null
+                    || !SettingsFileEditor.writeValue(settingsFile(), "wallet.bountyCurrency", code)) {
+                player.sendTextMessage(i18n.get("tc.bosses.currency.unavailable", player));
+                return;
+            }
+            current.bountyCurrency = code;
+            refresh.run();
+        }, () -> {});
+    }
+
     public List<AdminSettingsEntry> adminEntries() {
         Path file = settingsFile();
         List<AdminSettingsEntry> entries = new ArrayList<>(List.of(
@@ -64,9 +78,29 @@ public final class BossSettingsManager {
                 group("informant"), setting(file, "informant.basePrice", AdminSettingsType.INTEGER),
                 group("integrations"), setting(file, "wallet.enabled", AdminSettingsType.BOOLEAN),
                 setting(file, "wallet.bountyPercent", AdminSettingsType.DECIMAL),
+                bountyCurrencySetting(file),
                 setting(file, "manager.remoteConfiguration", AdminSettingsType.BOOLEAN)));
         entries.addAll(current.eventLogs.entries(file));
         return entries;
+    }
+
+    private AdminSettingsEntry bountyCurrencySetting(Path file) {
+        var wallet = new de.omegazirkel.risingworld.tools.bridge.WalletBridge(plugin);
+        String dynamic = "(Wallet)";
+        var options = new ArrayList<String>();
+        options.add(dynamic);
+        options.addAll(wallet.currencyIdentifiers());
+        String currentCode = current.bountyCurrency.trim().toUpperCase(Locale.ROOT);
+        String selected = currentCode.isEmpty() ? dynamic : currentCode;
+        if (!options.contains(selected)) options.add(selected);
+        return new AdminSettingsEntry("wallet.bountyCurrency", i18n.get("tc.setting.wallet.bountycurrency.label"),
+                i18n.get("tc.setting.wallet.bountycurrency.desc"), selected, dynamic, AdminSettingsType.SELECT,
+                false, next -> {
+                    if (!options.contains(next)) return false;
+                    String code = dynamic.equals(next) ? "" : next;
+                    return wallet.resolveCurrency(code) != null
+                            && SettingsFileEditor.writeValue(file, "wallet.bountyCurrency", code);
+                }, options);
     }
 
     private AdminSettingsEntry group(String key) {

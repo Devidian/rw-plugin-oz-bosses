@@ -56,7 +56,7 @@ public final class BossInformantService {
                 if (dummy == null) { BossUtils.logger().warn("Cannot rehydrate Headhunter Informant: dummy NPC is unavailable."); continue; }
                 npc = World.spawnNpc(dummy.id, informant.male() ? 0 : 1, new Vector3f(informant.x(), informant.y(), informant.z()), new Quaternion(informant.rx(), informant.ry(), informant.rz(), informant.rw()));
                 if (npc == null) { BossUtils.logger().warn("Cannot rehydrate Headhunter Informant " + informant.name()); continue; }
-                BossInformant replacement = fromNpc(npc, informant.name(), informant.male(), informant.accountId());
+                BossInformant replacement = fromNpc(npc, informant.name(), informant.male(), informant.accountId(), informant.currency());
                 repository.replaceId(informant.npcId(), replacement);
                 initialize(npc, replacement);
             }
@@ -71,7 +71,7 @@ public final class BossInformantService {
         if (npc == null) { player.sendTextMessage(text(player, "tc.bosses.informant.create.failed")); return; }
         String name = text(player, male ? "tc.bosses.informant.name.male" : "tc.bosses.informant.name.female") + " " + (male ? MALE_NAMES : FEMALE_NAMES).get(random.nextInt(50));
         try {
-            BossInformant informant = fromNpc(npc, name, male, newAccountId());
+            BossInformant informant = fromNpc(npc, name, male, newAccountId(), "");
             repository.save(informant); initialize(npc, informant);
             player.sendTextMessage(text(player, "tc.bosses.informant.create.success", "PH_NAME", name));
         } catch (SQLException ex) { npc.delete(); BossUtils.logger().error("Cannot save Headhunter Informant: " + ex.getMessage()); player.sendTextMessage(text(player, "tc.bosses.informant.create.failed")); }
@@ -82,14 +82,32 @@ public final class BossInformantService {
             WalletBridge wallet = new WalletBridge(plugin);
             return repository.all().stream().map(informant -> {
                 var sector = BossUtils.sectorPosition(new Vector3f(informant.x(), informant.y(), informant.z()));
-                long balance = wallet.isAvailable() && !informant.accountId().isBlank()
+                String currency = wallet.resolveCurrency(informant.currency());
+                long balance = currency != null && !informant.accountId().isBlank()
                         ? wallet.systemAccountBalances(informant.accountId()).stream()
-                                .filter(value -> value.currencyIdentifier().equals(wallet.defaultCurrencyIdentifier()))
+                                .filter(value -> value.currencyIdentifier().equals(currency))
                                 .mapToLong(WalletBridge.SystemBalanceInfo::balance).findFirst().orElse(0L)
                         : 0L;
-                return new AdminRow(informant.npcId(), informant.name(), sector.x + "," + sector.y, balance);
+                return new AdminRow(informant.npcId(), informant.name(), sector.x + "," + sector.y, balance, informant.currency(), currency);
             }).sorted(java.util.Comparator.comparing(AdminRow::name, String.CASE_INSENSITIVE_ORDER)).toList();
         } catch (SQLException ex) { BossUtils.logger().error("Cannot list Headhunter Informants: " + ex.getMessage()); return List.of(); }
+    }
+
+    boolean selectCurrency(Player player, AdminRow informant, Runnable refresh) {
+        if (!player.isAdmin()) return false;
+        WalletBridge wallet = new WalletBridge(plugin);
+        return wallet.selectCurrency(player, informant.assignment(), true, code -> {
+            if (!player.isAdmin() || code == null || wallet.resolveCurrency(code) == null) return;
+            try {
+                if (repository.setCurrency(informant.npcId(), code)) {
+                    refresh.run();
+                    return;
+                }
+            } catch (SQLException ex) {
+                BossUtils.logger().error("Cannot update informant currency: " + ex.getMessage());
+            }
+            player.sendTextMessage(text(player, "tc.bosses.currency.unavailable"));
+        }, () -> {});
     }
 
     public boolean rename(long npcId, String name) {
@@ -98,7 +116,7 @@ public final class BossInformantService {
         try {
             BossInformant current = repository.find(npcId).orElse(null);
             if (current == null) return false;
-            BossInformant renamed = new BossInformant(current.npcId(), safeName, current.male(), current.x(), current.y(), current.z(), current.rx(), current.ry(), current.rz(), current.rw(), current.accountId());
+            BossInformant renamed = new BossInformant(current.npcId(), safeName, current.male(), current.x(), current.y(), current.z(), current.rx(), current.ry(), current.rz(), current.rw(), current.accountId(), current.currency());
             repository.save(renamed);
             Npc npc = World.getNpc(npcId);
             if (npc != null && !npc.isDead()) npc.setName(safeName);
@@ -145,7 +163,7 @@ public final class BossInformantService {
             if (informant == null) return;
             event.setCancelled(true);
             Player player = event.getPlayer();
-            int sightings = quotesInSector(player, informant).size();
+            int sightings = quotesInSector(player, informant, null).size();
             if (sightings == 0) { showInfoDialog(player, sightings, null); return; }
             WalletBridge wallet = new WalletBridge(plugin);
             if (!wallet.isAvailable()) { showInfoDialog(player, sightings, "tc.bosses.informant.wallet.unavailable"); return; }
@@ -159,13 +177,9 @@ public final class BossInformantService {
 
     private Quote randomQuote(Player player, BossInformant informant) {
         if (player == null || informant == null) return null;
-        String sector = state.sector(player).key;
-        List<Quote> choices = new ArrayList<>();
-        for (BossGroup group : state.activeGroups().values()) {
-            if (group.finished || !sector.equals(group.sector.key)) continue;
-            List<Npc> members = group.members.stream().map(World::getNpc).filter(npc -> npc != null && !npc.isDead()).toList();
-            if (!members.isEmpty()) choices.add(new Quote(group, members, price(members.size()), informant));
-        }
+        String currency = new WalletBridge(plugin).resolveCurrency(informant.currency());
+        if (currency == null) return null;
+        List<Quote> choices = quotesInSector(player, informant, currency);
         return choices.isEmpty() ? null : choices.get(random.nextInt(choices.size()));
     }
 
@@ -189,19 +203,19 @@ public final class BossInformantService {
     private void showOffer(Player player, Quote quote, int sightings) {
         UIElement dialog = new UIElement(); dialog.setPivot(Pivot.MiddleCenter); dialog.setPosition(50, 50, true); dialog.setSize(480, 285, false); dialog.setBackgroundColor(0, 0, 0, .94f); dialog.setBorder(1); dialog.setBorderColor(.85f, .65f, .2f, .8f);
         UILabel title = new UILabel(text(player, "tc.bosses.informant.offer.title")); title.setFont(Font.DefaultBold); title.setFontSize(22); title.setTextAlign(TextAnchor.MiddleCenter); title.setPivot(Pivot.UpperCenter); title.setPosition(50, 5, true); title.setSize(440, 32, false); dialog.addChild(title);
-        UILabel body = new UILabel(sightingsText(player, sightings) + "\n\n" + text(player, "tc.bosses.informant.offer.body", "PH_BOSS", quote.group.name, "PH_LEVEL", Integer.toString(quote.group.level), "PH_COUNT", Integer.toString(quote.members.size()), "PH_PRICE", Long.toString(quote.price))); body.setTextWrap(true); body.setFontSize(16); body.setPivot(Pivot.UpperLeft); body.setPosition(24, 62, false); body.setSize(432, 150, false); dialog.addChild(body);
+        UILabel body = new UILabel(sightingsText(player, sightings) + "\n\n" + text(player, "tc.bosses.informant.offer.body", "PH_BOSS", quote.group.name, "PH_LEVEL", Integer.toString(quote.group.level), "PH_COUNT", Integer.toString(quote.members.size()), "PH_PRICE", quote.price + " " + quote.currency)); body.setTextWrap(true); body.setFontSize(16); body.setPivot(Pivot.UpperLeft); body.setPosition(24, 62, false); body.setSize(432, 150, false); dialog.addChild(body);
         AdvancedButton decline = AdvancedButtonFactory.cancel(text(player, "tc.bosses.informant.decline"), ignored -> { player.removeUIElement(dialog); player.closeAllActiveUIWindows(); }); decline.setPivot(Pivot.LowerLeft); decline.setPosition(24, 260, false); decline.setSize(160, 34, false); dialog.addChild(decline);
         AdvancedButton accept = AdvancedButtonFactory.ok(text(player, "tc.bosses.informant.accept"), ignored -> { player.removeUIElement(dialog); player.closeAllActiveUIWindows(); purchase(player, quote); }); accept.setPivot(Pivot.LowerRight); accept.setPosition(456, 260, false); accept.setSize(160, 34, false); dialog.addChild(accept);
         player.addUIElement(dialog, UITarget.Modal);
     }
 
     private void purchase(Player player, Quote quote) {
-        Quote current = quoteStillActive(player, quote.group.id, quote.informant);
+        Quote current = quoteStillActive(player, quote);
         if (current == null) { player.sendTextMessage(text(player, "tc.bosses.informant.expired")); return; }
         WalletBridge wallet = new WalletBridge(plugin);
         String correlation = "informant-" + UUID.randomUUID();
         BossInformant informant = ensureAccount(current.informant);
-        if (informant == null || !wallet.transferPlayerToSystemIdempotent(player.getDbID(), informant.accountId(), current.price, "Headhunter intelligence", wallet.defaultCurrencyIdentifier(), PLUGIN_NAME, correlation).success()) { player.sendTextMessage(text(player, "tc.bosses.informant.insufficient")); return; }
+        if (informant == null || !wallet.transferPlayerToSystemIdempotent(player.getDbID(), informant.accountId(), current.price, "Headhunter intelligence", current.currency, PLUGIN_NAME, correlation).success()) { player.sendTextMessage(text(player, "tc.bosses.informant.insufficient")); return; }
         MailBridge mail = new MailBridge(plugin);
         MailBridge.BridgeResult delivery = mail.sendTextMail(new MailBridge.PluginMailRequest(PLUGIN_NAME, player.getDbID(), player.getName(), mailSubject(text(player, "tc.bosses.informant.mail.subject", "PH_BOSS", current.group.name), mail.maxSubjectLength()), mailBody(player, current), correlation));
         if (delivery.success()) {
@@ -225,8 +239,33 @@ public final class BossInformantService {
         player.showErrorMessageBox(text(player, "tc.bosses.informant.offer.title"), failure);
     }
 
-    private Quote quoteStillActive(Player player, int groupId, BossInformant informant) { for (Quote quote : quotesInSector(player, informant)) if (quote.group.id == groupId) return quote; return null; }
-    private List<Quote> quotesInSector(Player player, BossInformant informant) { String sector = state.sector(player).key; List<Quote> values = new ArrayList<>(); for (BossGroup group : state.activeGroups().values()) { if (group.finished || !sector.equals(group.sector.key)) continue; List<Npc> members = group.members.stream().map(World::getNpc).filter(npc -> npc != null && !npc.isDead()).toList(); if (!members.isEmpty()) values.add(new Quote(group, members, price(members.size()), informant)); } return values; }
+    private Quote quoteStillActive(Player player, Quote offer) {
+        try {
+            BossInformant current = repository.find(offer.informant.npcId()).orElse(null);
+            if (current == null || !current.accountId().equals(offer.informant.accountId())) return null;
+            String currency = new WalletBridge(plugin).resolveCurrency(current.currency());
+            if (!offer.currency.equals(currency)) return null;
+            return quotesInSector(player, current, currency).stream()
+                    .filter(quote -> quote.group.id == offer.group.id && quote.price == offer.price)
+                    .findFirst().orElse(null);
+        } catch (SQLException ex) {
+            BossUtils.logger().error("Cannot revalidate informant offer: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private List<Quote> quotesInSector(Player player, BossInformant informant, String currency) {
+        String sector = state.sector(player).key;
+        List<Quote> values = new ArrayList<>();
+        for (BossGroup group : state.activeGroups().values()) {
+            if (group.finished || !sector.equals(group.sector.key)) continue;
+            List<Npc> members = group.members.stream().map(World::getNpc)
+                    .filter(npc -> npc != null && !npc.isDead()).toList();
+            if (!members.isEmpty()) values.add(new Quote(group, members, price(members.size()), informant, currency));
+        }
+        return values;
+    }
+
     private String mailBody(Player player, Quote quote) { StringBuilder body = new StringBuilder(text(player, "tc.bosses.informant.mail.intro", "PH_BOSS", quote.group.name, "PH_LEVEL", Integer.toString(quote.group.level))).append('\n'); for (Npc member : quote.members) { Vector3f position = member.getPosition(); body.append(text(player, "tc.bosses.informant.mail.member", "PH_NAME", member.getName(), "PH_X", coordinate(position.x), "PH_Y", coordinate(position.y), "PH_Z", coordinate(position.z))).append('\n'); } return body.append(text(player, "tc.bosses.informant.mail.snapshot")).toString(); }
     static String mailSubject(String subject, int maxLength) {
         String safe = subject == null ? "" : subject.replace('<', '(').replace('>', ')').trim();
@@ -235,13 +274,13 @@ public final class BossInformantService {
         return safe.isEmpty() ? "Boss report" : safe;
     }
     private String coordinate(float value) { return Integer.toString(Math.round(value)); }
-    private BossInformant fromNpc(Npc npc, String name, boolean male, String accountId) { Vector3f p = npc.getPosition(); Quaternion r = npc.getRotation(); return new BossInformant(npc.getGlobalID(), name, male, p.x, p.y, p.z, r.x, r.y, r.z, r.w, accountId); }
+    private BossInformant fromNpc(Npc npc, String name, boolean male, String accountId, String currency) { Vector3f p = npc.getPosition(); Quaternion r = npc.getRotation(); return new BossInformant(npc.getGlobalID(), name, male, p.x, p.y, p.z, r.x, r.y, r.z, r.w, accountId, currency); }
     private BossInformant ensureAccount(BossInformant informant) {
         WalletBridge wallet = new WalletBridge(plugin);
         if (!wallet.isAvailable() || !wallet.hasSystemAccountApi()) return null;
         BossInformant resolved = informant;
         if (resolved.accountId().isBlank()) {
-            resolved = new BossInformant(informant.npcId(), informant.name(), informant.male(), informant.x(), informant.y(), informant.z(), informant.rx(), informant.ry(), informant.rz(), informant.rw(), newAccountId());
+            resolved = new BossInformant(informant.npcId(), informant.name(), informant.male(), informant.x(), informant.y(), informant.z(), informant.rx(), informant.ry(), informant.rz(), informant.rw(), newAccountId(), informant.currency());
             try { repository.save(resolved); } catch (SQLException ex) { BossUtils.logger().error("Cannot migrate Headhunter Informant account: " + ex.getMessage()); return null; }
         }
         return wallet.createSystemAccount(resolved.accountId(), "INFORMANT", resolved.name(), PLUGIN_NAME).success() ? resolved : null;
@@ -250,6 +289,6 @@ public final class BossInformantService {
     private void initialize(Npc npc, BossInformant informant) { plugin.executeDelayed(.1f, () -> configure(npc, informant)); plugin.executeDelayed(.5f, () -> configure(npc, informant)); }
     private void configure(Npc npc, BossInformant informant) { if (npc == null || npc.isDead()) return; try { npc.setName(informant.name()); npc.setLocked(true); npc.setStatic(false); npc.setInteractable(true); npc.setInvincible(true); Skin skin = npc.getSkin(); skin.setGender(informant.male() ? Skin.Gender.Male : Skin.Gender.Female); skin.setSkinColor(informant.male() ? 0xC68642 : 0xF1C27D); skin.setHairColor(informant.male() ? 0x1C120C : 0x5C3B24); skin.setEyeColor(0x4E7AA8); skin.setHairstyle(informant.male() ? (byte) 58 : (byte) 108); skin.setBeard((byte) (informant.male() ? 1 : -1)); npc.getClothes().removeAll(); for (String garment : OUTFIT) { ClothingDefinition definition = Definitions.getClothingDefinition(garment); if (definition != null) npc.getClothes().add((short) definition.id); } } catch (Exception ex) { BossUtils.logger().error("Cannot initialize Headhunter Informant " + informant.npcId() + ": " + ex.getMessage()); } }
     private String text(Player player, String key, String... replacements) { return BossUtils.message(i18n, key, player, replacements); }
-    private record Quote(BossGroup group, List<Npc> members, long price, BossInformant informant) { }
-    public record AdminRow(long npcId, String name, String sector, long balance) { }
+    private record Quote(BossGroup group, List<Npc> members, long price, BossInformant informant, String currency) { }
+    public record AdminRow(long npcId, String name, String sector, long balance, String assignment, String currency) { }
 }

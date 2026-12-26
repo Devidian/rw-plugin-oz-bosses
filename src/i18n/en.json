@@ -35,8 +35,9 @@
         "level": "\u003ccolor\u003d#F0D060\u003ePH_BOSS in sector PH_SECTOR reached level PH_LEVEL.\u003c/color\u003e",
         "spawn": "\u003ccolor\u003d#F0D060\u003ePH_BOSS was sighted in sector PH_SECTOR.\u003c/color\u003e"
       },
+      "currency": {"default":"Default currency","change":"Change currency","bounty":"Bounty currency","unavailable":"Wallet or currency unavailable."},
       "bounty": {
-        "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e You received a boss bounty of PH_AMOUNT coins."
+        "received": "\u003ccolor\u003d#F0D060\u003e[Boss]\u003c/color\u003e You received a boss bounty of PH_AMOUNT."
       },
       "informant": {
         "event": {"purchase": "Headhunter intelligence purchase completed."},
@@ -53,7 +54,7 @@
         "name": {"female": "Headhunter Informant", "male": "Headhunter Informant"},
         "none": "I have no information about active boss groups in this sector.",
         "sightings": {"zero": "I have sighted no boss groups in this sector.", "one": "I have sighted one boss group in this sector.", "many": "I have sighted PH_GROUPS boss groups in this sector."},
-        "offer": {"body": "I know where PH_BOSS (level PH_LEVEL) and PH_COUNT group member(s) were last seen. The information costs PH_PRICE coins. Do you want to buy it?", "title": "Headhunter intelligence"},
+        "offer": {"body": "I know where PH_BOSS (level PH_LEVEL) and PH_COUNT group member(s) were last seen. The information costs PH_PRICE. Do you want to buy it?", "title": "Headhunter intelligence"},
         "refund": {"pending": "The intelligence could not be delivered (Mail: PH_REASON) and the automatic refund needs administrator attention.", "refunded": "The intelligence could not be delivered (Mail: PH_REASON); your payment was refunded."},
         "wallet": {"unavailable": "Intelligence sales are unavailable because Wallet is offline."}
       },
@@ -397,6 +398,11 @@
         }
       },
       "wallet": {
+        "bountycurrency": {
+          "desc": "Currency for bounties without a boss-specific override.",
+          "label": "Wallet reward currency",
+          "option": {"_wallet_": "Default currency"}
+        },
         "bountypercent": {
           "desc": "Percentage of each player\u0027s dealt damage paid as coins; decimals allowed.",
           "label": "Wallet bounty percentage"

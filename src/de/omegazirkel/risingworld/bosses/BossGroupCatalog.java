@@ -92,6 +92,15 @@ public final class BossGroupCatalog {
         return spawnDefinitions().stream().filter(group -> group.key().equalsIgnoreCase(key)).findFirst().orElse(null);
     }
 
+    // A missing override inherits Bosses settings. An explicit empty code follows Wallet.
+    String bountyCurrency(String key, String global) {
+        for (Definition group : groups) {
+            if (group.key.equalsIgnoreCase(key))
+                return group.bountyCurrency == null ? global : group.bountyCurrency.trim();
+        }
+        return global;
+    }
+
     public String definitionKey(Npc npc) {
         Definition group = find(npc);
         return group == null ? null : group.key;
@@ -181,6 +190,7 @@ public final class BossGroupCatalog {
 
     static final class Definition {
         String key, name, npc, followerNpc, nameType, lootTable, bossLootTable, followerLootTable, spawnEnvironment;
+        String bountyCurrency;
         Integer followerLootChance, followerLootMaxRolls;
         Integer weight, bossBaseHealth, bossHealthPerLevel, followerBaseHealth, followerHealthPerLevel,
                 minSpawnDistance;

@@ -302,9 +302,15 @@ package; ZIP assembly also excludes stale legacy settings and translations.
 
 ## OZ Events integration
 
-Event reports use the optional OZ Events provider. Install OZ Tools 0.32.0 or later before installing this plugin.
+Event reports use the optional OZ Events provider. Install OZ Tools 0.45.0 or later before installing this plugin.
 Gameplay continues when OZ Events is absent. Existing Discord event channel and thread
 settings no longer route these reports. Configure the event language, retention and
 optional Discord forwarding in OZ Events. Forwarding is disabled by default and
 legacy settings do not enable it. Discord Connect 0.25.2 or later provides the optional threaded transport.
 Per-event switches in this plugin's admin settings are enabled by default. Disabling a switch stops that event report while preserving gameplay.
+
+## Currency selection
+
+In the administrator Informants tab, select the world bounty currency or open an informant's details to select its fee currency. Empty assignments follow Wallet's current default. An unavailable currency blocks payment. Purchases revalidate the quote and refunds use its original transfer correlation. Update OZ Tools and Wallet first.
+
+Under **Plugin settings → Integrations → Wallet reward currency**, choose the currency for boss bounties. This updates the same world setting as the Informants tab. In `groups.json`, each boss definition can override it with `"bountyCurrency": "KGT"` for bandits or `"bountyCurrency": "ICE"` for polar bears. Use a code registered in that world. Omit the field to inherit the Bosses setting. Set `"bountyCurrency": ""` to follow the current Wallet default even when Bosses specifies a code. The group key determines the override at payout. Unknown explicit codes prevent payment.

@@ -153,6 +153,9 @@ final class BossRemoteConfiguration {
             if (!delete) {
                 if (value == null) return error("invalid_configuration");
                 if (bossKind) {
+                    // Older editors omit the optional currency. Preserve it on a partial update.
+                    if (update && !value.has("bountyCurrency") && bosses.get(index).getAsJsonObject().has("bountyCurrency"))
+                        value.add("bountyCurrency", bosses.get(index).getAsJsonObject().get("bountyCurrency").deepCopy());
                     if (!id.equals(string(value, "key")) || !validBoss(value, tables))
                         return error("invalid_configuration");
                     String nameType = string(value, "nameType");
@@ -320,7 +323,7 @@ final class BossRemoteConfiguration {
 
     private static boolean validBoss(JsonObject value, JsonObject tables) {
         for (String field : new String[] {"key", "name", "npc", "followerNpc", "nameType", "lootTable",
-                "bossLootTable", "followerLootTable", "spawnEnvironment"})
+                "bossLootTable", "followerLootTable", "spawnEnvironment", "bountyCurrency"})
             if (!optionalString(value, field)) return false;
         var npc = npcDefinition(string(value, "npc"));
         if (npc == null) return false;
